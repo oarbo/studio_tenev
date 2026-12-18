@@ -2,23 +2,36 @@
 
 import React from 'react';
 import Link from 'next/link';
+import type { PortableTextBlock } from '@portabletext/types';
 import SanityImage, { SanityHotspot } from '@/components/SanityImage';
 import ProjectSlideshow, { SlideshowImage } from '@/components/ProjectSlideshow';
 import { PortableText } from '@portabletext/react';
 import { formatPortableText, portableTextComponents, renderTypography } from '@/utils/typography';
+import { formatTelHref, getContentGridClassAndSizes } from '@/utils/format';
+import { renderTextWithEmail } from '@/utils/renderTextWithEmail';
 import { useLanguage } from '@/i18n/LanguageContext';
+import type { NormalizedSiteSettings } from '@/sanity/client';
 
-export interface ContentBlock {
+export interface StudioContentBlock {
   _key: string;
-  _type: 'textBlock' | 'imageBlock' | 'videoBlock' | 'slideshowBlock' | 'teamBlock' | 'peopleListBlock' | 'applicationsBlock' | 'contactBlock';
-  text?: any;
-  textEn?: any;
+  _type:
+    | 'textBlock'
+    | 'imageBlock'
+    | 'videoBlock'
+    | 'slideshowBlock'
+    | 'teamBlock'
+    | 'peopleListBlock'
+    | 'applicationsBlock'
+    | 'contactBlock';
+  text?: PortableTextBlock[] | string;
+  textEn?: PortableTextBlock[] | string;
   title?: string;
   titleEn?: string;
   size?: string;
   caption?: string;
   captionEn?: string;
   image?: string;
+  imageAlt?: string;
   imageLqip?: string;
   imageAspectRatio?: number;
   imageHotspot?: SanityHotspot;
@@ -35,58 +48,43 @@ export interface ContentBlock {
   instagram?: string;
 }
 
-function studioImageGridClass(size?: string): { gridClass: string; sizes: string } {
-  if (size === 'full') {
-    return { gridClass: 'col-span-full', sizes: '100vw' };
-  }
-  if (size === 'large' || size === '8' || size === 'cols8') {
-    return { gridClass: 'md:col-span-12 xl:col-start-3 xl:col-span-8', sizes: '(max-width: 1279px) 100vw, 85vw' };
-  }
-  if (size === 'medium' || size === '6' || size === 'cols6') {
-    return { gridClass: 'md:col-span-12 xl:col-start-4 xl:col-span-6', sizes: '(max-width: 1279px) 100vw, 67vw' };
-  }
-  if (size === 'small' || size === '4' || size === 'cols4') {
-    return { gridClass: 'md:col-span-12 xl:col-start-5 xl:col-span-4', sizes: '(max-width: 1279px) 100vw, 50vw' };
-  }
-  if (size === 'xsmall' || size === 'x-small' || size === '2' || size === 'cols2') {
-    return { gridClass: 'md:col-span-12 xl:col-start-6 xl:col-span-2', sizes: '(max-width: 1279px) 100vw, 33vw' };
-  }
-  return { gridClass: 'md:col-span-12 xl:col-start-4 xl:col-span-6', sizes: '(max-width: 1279px) 100vw, 67vw' };
-}
-
-function renderTextWithEmail(text: string) {
-  const parts = text.split(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g);
-  return parts.map((part, i) => {
-    if (part.includes('@')) {
-      return (
-        <a
-          key={i}
-          href={`mailto:${part}`}
-          className="underline underline-offset-4 hover:opacity-70 transition-opacity whitespace-nowrap"
-        >
-          {part}
-        </a>
-      );
-    }
-    return part;
-  });
+export interface StudioPageData {
+  studioName?: string;
+  address?: string;
+  orgNumber?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  instagram?: string;
+  contentBlocks?: StudioContentBlock[];
 }
 
 interface StudioContentProps {
-  studioData: any;
-  siteSettings: any;
+  studioData: StudioPageData | null;
+  siteSettings: NormalizedSiteSettings | null;
 }
 
 export default function StudioContent({ studioData, siteSettings }: StudioContentProps) {
-  const { locale, t } = useLanguage();
-  const contentBlocks: ContentBlock[] = studioData?.contentBlocks || [];
+  const { locale, localePath, t } = useLanguage();
+  const isEn = locale === 'en';
+  const lang = isEn ? 'en-GB' : 'nb';
+  const contentBlocks: StudioContentBlock[] = studioData?.contentBlocks || [];
+
+  const firstBlock = contentBlocks[0];
+  const firstBlockHasHeading = Boolean(
+    firstBlock &&
+      firstBlock._type === 'textBlock' &&
+      ((isEn && firstBlock.titleEn) || firstBlock.title)
+  );
 
   const renderStudioContactDetails = () => {
     const sName = studioData?.studioName || siteSettings?.studioName || 'Studio Tenev';
     const addr = studioData?.address || siteSettings?.address || 'Strandgaten 86\n5004 Bergen';
-    const addrLines = addr.split('\n').map((l: string) => l.trim()).filter(Boolean);
-    const rawOrg = studioData?.orgNumber || '932 534 134 MVA';
-    const orgLabel = locale === 'en' ? 'Org. no.' : 'Org. nr.';
+    const addrLines = addr
+      .split('\n')
+      .map((l: string) => l.trim())
+      .filter(Boolean);
+    const rawOrg = studioData?.orgNumber || siteSettings?.orgNumber || '932 534 134 MVA';
+    const orgLabel = isEn ? 'Org. no.' : 'Org. nr.';
     const mail = studioData?.contactEmail || siteSettings?.contactEmail || 'hello@studiotenev.com';
     const ph = studioData?.contactPhone || siteSettings?.contactPhone || '+47 950 40 910';
 
@@ -97,14 +95,14 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
         </h2>
         <div className="flex flex-col gap-y-[var(--fm)]">
           <div className="flex flex-col gap-0">
-            <div>{renderTypography(sName, locale === 'en' ? 'en-GB' : 'nb')}</div>
+            <div>{renderTypography(sName, lang)}</div>
             {addrLines.map((line: string, i: number) => (
-              <div key={i}>{renderTypography(line, locale === 'en' ? 'en-GB' : 'nb')}</div>
+              <div key={i}>{renderTypography(line, lang)}</div>
             ))}
             <div>
               {orgLabel}{' '}
               <span className="tabular-nums whitespace-nowrap">
-                {renderTypography(rawOrg, locale === 'en' ? 'en-GB' : 'nb')}
+                {renderTypography(rawOrg, lang)}
               </span>
             </div>
           </div>
@@ -123,7 +121,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
             {ph && (
               <div>
                 <a
-                  href={`tel:${ph.replace(/\s+/g, '')}`}
+                  href={formatTelHref(ph)}
                   className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer tabular-nums"
                 >
                   {ph}
@@ -138,56 +136,69 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
   return (
     <div className="w-full flex flex-col mb-[calc(7*var(--fm))] md:mb-42">
-      {contentBlocks && contentBlocks.length > 0 ? (
+      {contentBlocks.length > 0 ? (
         <div className="px-side-padding pt-content-top">
+          {!firstBlockHasHeading && (
+            <h1 className="sr-only">
+              {isEn
+                ? 'Studio Tenev — Architecture Studio in Bergen, Norway'
+                : 'Studio Tenev — Arkitektkontor i Bergen sentrum'}
+            </h1>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-x-fm-1 gap-y-0">
             {contentBlocks.map((block, index) => {
               const prevBlock = index > 0 ? contentBlocks[index - 1] : null;
-              const isPrevText = prevBlock && (
-                prevBlock._type === 'textBlock' ||
-                prevBlock._type === 'teamBlock' ||
-                prevBlock._type === 'peopleListBlock' ||
-                prevBlock._type === 'applicationsBlock' ||
-                prevBlock._type === 'contactBlock'
-              );
+              const isPrevText =
+                prevBlock &&
+                (prevBlock._type === 'textBlock' ||
+                  prevBlock._type === 'teamBlock' ||
+                  prevBlock._type === 'peopleListBlock' ||
+                  prevBlock._type === 'applicationsBlock' ||
+                  prevBlock._type === 'contactBlock');
 
               /* Tekstblokk */
               if (block._type === 'textBlock') {
                 const isIntroBlock = index === 0;
-                const displayText = (locale === 'en' && block.textEn) ? block.textEn : block.text;
-                const displayTitle = (locale === 'en' && block.titleEn) ? block.titleEn : block.title;
-                const altLang = locale === 'en' ? 'nb' : 'en-GB';
-                const altTitle = locale === 'en' ? block.title : block.titleEn;
-                const altText = locale === 'en' ? block.text : block.textEn;
-                const topMarginClass = isIntroBlock ? 'mt-0' : (isPrevText ? 'mt-[calc(3.5*var(--fm))]' : 'mt-[calc(2*var(--fm))]');
+                const displayText = isEn && block.textEn ? block.textEn : block.text;
+                const displayTitle = isEn && block.titleEn ? block.titleEn : block.title;
+                const topMarginClass = isIntroBlock
+                  ? 'mt-0'
+                  : isPrevText
+                  ? 'mt-[calc(3.5*var(--fm))]'
+                  : 'mt-[calc(2*var(--fm))]';
+
+                const HeadingTag = isIntroBlock ? 'h1' : 'h2';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div
                       className={`text-measure ${!isIntroBlock ? 'border-t border-black pt-1.5' : ''}`}
-                      lang={locale === 'en' ? 'en-GB' : 'nb'}
+                      lang={lang}
                     >
                       {displayTitle && (
-                        <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
-                          {displayTitle}
-                        </h2>
+                        <HeadingTag className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                          {renderTypography(displayTitle, lang)}
+                        </HeadingTag>
                       )}
-                      {displayText && (
-                        <div className="news-content !m-0 !max-w-none text-[1.125rem] md:text-[1.2rem] leading-(--line-height)" lang={locale === 'en' ? 'en-GB' : 'nb'}>
-                          <PortableText value={formatPortableText(displayText, locale === 'en' ? 'en-GB' : 'nb') || displayText} components={portableTextComponents} />
-                        </div>
-                      )}
-                      {(altTitle || altText) && (
-                        <div className="sr-only" lang={altLang}>
-                          {altTitle && <h2>{altTitle}</h2>}
-                          {altText && <PortableText value={formatPortableText(altText, altLang) || altText} components={portableTextComponents} />}
+                      {Array.isArray(displayText) && (
+                        <div
+                          className="news-content !m-0 !max-w-none text-[1.125rem] md:text-[1.2rem] leading-(--line-height)"
+                          lang={lang}
+                        >
+                          <PortableText
+                            value={formatPortableText(displayText, lang) || displayText}
+                            components={portableTextComponents}
+                          />
                         </div>
                       )}
                       {isIntroBlock && (
                         <div className="mt-[calc(2*var(--fm))] flex justify-start items-baseline gap-x-[2em] w-full !indent-0 [text-indent:0] text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
                           <div>
                             <Link
-                              href="/tjenester"
+                              href={localePath('/tjenester')}
                               className="underline underline-offset-4 decoration-1 cursor-pointer inline-block"
                             >
                               {t('ourServices')}
@@ -195,7 +206,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                           </div>
                           <div>
                             <Link
-                              href="/kontakt"
+                              href={localePath('/kontakt')}
                               className="underline underline-offset-4 decoration-1 cursor-pointer inline-block"
                             >
                               {t('bookConsultation')}
@@ -210,11 +221,18 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Bildeblokk (låst til samme bredde som teksten) */
               if (block._type === 'imageBlock' && block.image) {
-                const displayCaption = (locale === 'en' && block.captionEn) ? block.captionEn : block.caption;
+                const displayCaption = isEn && block.captionEn ? block.captionEn : block.caption;
+                const altText =
+                  block.imageAlt ||
+                  displayCaption ||
+                  (isEn ? 'Studio Tenev Bergen office' : 'Studio Tenev arkitektkontor i Bergen');
                 const topMarginClass = index === 0 ? 'mt-0' : 'mt-[calc(2*var(--fm))]';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div className="text-measure group">
                       <div
                         className="relative w-full bg-gray-100"
@@ -222,12 +240,12 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                       >
                         <SanityImage
                           src={block.image}
-                          alt={displayCaption || 'Studio bilde'}
+                          alt={altText}
                           fill
                           lqip={block.imageLqip}
                           hotspot={block.imageHotspot}
                           className="object-cover"
-                          sizes="(max-width: 768px) 100vw, var(--text-width-desktop)"
+                          sizes="(max-width: 768px) 100vw, 920px"
                         />
                       </div>
                       {displayCaption && (
@@ -235,7 +253,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                           className="mt-[var(--fm)] text-[calc(1rem-3px)] text-center leading-(--line-height)"
                           style={{ color: 'var(--secondary-color)' }}
                         >
-                          {displayCaption}
+                          {renderTypography(displayCaption, lang)}
                         </div>
                       )}
                     </div>
@@ -245,17 +263,21 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Videoblokk (låst til samme bredde som teksten) */
               if (block._type === 'videoBlock' && block.videoUrl) {
-                const displayCaption = (locale === 'en' && block.captionEn) ? block.captionEn : block.caption;
+                const displayCaption = isEn && block.captionEn ? block.captionEn : block.caption;
                 const topMarginClass = index === 0 ? 'mt-0' : 'mt-[calc(2*var(--fm))]';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div className="text-measure group">
                       <div className="relative w-full bg-gray-100 aspect-video">
                         <video
                           src={block.videoUrl}
                           width={1280}
                           height={720}
+                          preload="metadata"
                           autoPlay
                           muted
                           loop
@@ -268,7 +290,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                           className="mt-[var(--fm)] text-[calc(1rem-3px)] text-center leading-(--line-height)"
                           style={{ color: 'var(--secondary-color)' }}
                         >
-                          {displayCaption}
+                          {renderTypography(displayCaption, lang)}
                         </div>
                       )}
                     </div>
@@ -278,12 +300,16 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Slideshowblokk */
               if (block._type === 'slideshowBlock' && block.images && block.images.length > 0) {
-                const { gridClass } = studioImageGridClass(block.size);
-                const displayTitle = (locale === 'en' && block.titleEn) ? block.titleEn : block.title;
+                const { gridClass } = getContentGridClassAndSizes(block.size);
+                const displayTitle = isEn && block.titleEn ? block.titleEn : block.title;
                 const topMarginClass = index === 0 ? 'mt-0' : 'mt-[calc(2*var(--fm))]';
                 return (
                   <div key={block._key} className={`${gridClass} ${topMarginClass}`}>
-                    <ProjectSlideshow images={block.images} title={displayTitle} size={block.size || 'medium'} />
+                    <ProjectSlideshow
+                      images={block.images}
+                      title={displayTitle}
+                      size={block.size || 'medium'}
+                    />
                   </div>
                 );
               }
@@ -292,17 +318,28 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
               if (block._type === 'teamBlock') {
                 const names: string[] = [
                   ...(block.items || []),
-                  ...((block.members || []).map((m) => m.name).filter(Boolean)),
+                  ...(block.members || []).map((m) => m.name).filter(Boolean),
                 ];
                 if (names.length === 0) return null;
-                const rawNoTitle = block.title && block.title.toLowerCase() !== 'people' ? block.title : t('team');
-                const displayTitle = locale === 'en' ? (block.titleEn || 'People') : rawNoTitle;
-                const topMarginClass = index === 0 ? 'mt-0' : (isPrevText ? 'mt-[calc(3.5*var(--fm))]' : 'mt-[calc(2*var(--fm))]');
+                const rawNoTitle =
+                  block.title && block.title.toLowerCase() !== 'people' ? block.title : t('team');
+                const displayTitle = isEn ? block.titleEn || 'People' : rawNoTitle;
+                const topMarginClass =
+                  index === 0
+                    ? 'mt-0'
+                    : isPrevText
+                    ? 'mt-[calc(3.5*var(--fm))]'
+                    : 'mt-[calc(2*var(--fm))]';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div className="text-measure border-t border-black pt-1.5 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
-                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">{displayTitle}</h2>
+                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                        {displayTitle}
+                      </h2>
                       <ul className="flex flex-col">
                         {names.map((name, i) => (
                           <li key={i}>{name}</li>
@@ -315,17 +352,25 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Tidligere ansatte / Personliste */
               if (block._type === 'peopleListBlock' && block.items && block.items.length > 0) {
-                const rawNoTitle = block.title && block.title.toLowerCase() !== 'former employees' ? block.title : t('previousTeam');
-                const displayTitle = locale === 'en' ? (block.titleEn || 'Former Employees') : rawNoTitle;
+                const rawNoTitle =
+                  block.title && block.title.toLowerCase() !== 'former employees'
+                    ? block.title
+                    : t('previousTeam');
+                const displayTitle = isEn ? block.titleEn || 'Former Employees' : rawNoTitle;
                 const topMarginClass = index === 0 ? 'mt-0' : 'mt-[calc(2*var(--fm))]';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div className="text-measure text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
-                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">{displayTitle}</h2>
+                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                        {displayTitle}
+                      </h2>
                       <ul className="flex flex-col">
                         {block.items.map((item, i) => (
-                          <li key={i}>{renderTypography(item, locale === 'en' ? 'en-GB' : 'nb')}</li>
+                          <li key={i}>{renderTypography(item, lang)}</li>
                         ))}
                       </ul>
                     </div>
@@ -335,16 +380,22 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Søknadsblokk */
               if (block._type === 'applicationsBlock' && (block.text || block.textEn)) {
-                const displayTitle = (locale === 'en' && block.titleEn) ? block.titleEn : (block.title || t('applications'));
-                const displayText = (locale === 'en' && block.textEn) ? block.textEn : block.text;
+                const displayTitle =
+                  isEn && block.titleEn ? block.titleEn : block.title || t('applications');
+                const displayText = isEn && block.textEn ? block.textEn : block.text;
                 const topMarginClass = index === 0 ? 'mt-0' : 'mt-[calc(2*var(--fm))]';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div className="text-measure text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
-                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">{displayTitle}</h2>
+                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                        {displayTitle}
+                      </h2>
                       <p className="whitespace-pre-wrap">
-                        {renderTextWithEmail(displayText || '')}
+                        {renderTextWithEmail(typeof displayText === 'string' ? displayText : '')}
                       </p>
                     </div>
                   </div>
@@ -353,30 +404,68 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Kontaktblokk */
               if (block._type === 'contactBlock') {
-                const sName = block.studioName || studioData?.studioName || siteSettings?.studioName || 'Studio Tenev';
-                const addr  = block.address  || studioData?.address       || siteSettings?.address;
-                const mail  = block.email    || studioData?.contactEmail  || siteSettings?.contactEmail;
-                const ph    = block.phone    || studioData?.contactPhone  || siteSettings?.contactPhone;
-                const insta = block.instagram || studioData?.instagram    || siteSettings?.instagram;
-                const displayTitle = (locale === 'en' && block.titleEn) ? block.titleEn : (block.title || t('contact'));
-                const topMarginClass = index === 0 ? 'mt-0' : (isPrevText ? 'mt-[calc(3.5*var(--fm))]' : 'mt-[calc(2*var(--fm))]');
+                const sName =
+                  block.studioName ||
+                  studioData?.studioName ||
+                  siteSettings?.studioName ||
+                  'Studio Tenev';
+                const addr = block.address || studioData?.address || siteSettings?.address;
+                const mail = block.email || studioData?.contactEmail || siteSettings?.contactEmail;
+                const ph = block.phone || studioData?.contactPhone || siteSettings?.contactPhone;
+                const insta = block.instagram || studioData?.instagram || siteSettings?.instagram;
+                const displayTitle =
+                  isEn && block.titleEn ? block.titleEn : block.title || t('contact');
+                const topMarginClass =
+                  index === 0
+                    ? 'mt-0'
+                    : isPrevText
+                    ? 'mt-[calc(3.5*var(--fm))]'
+                    : 'mt-[calc(2*var(--fm))]';
 
                 return (
-                  <div key={block._key} className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}>
+                  <div
+                    key={block._key}
+                    className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
+                  >
                     <div className="text-measure border-t border-black pt-1.5 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
-                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">{displayTitle}</h2>
+                      <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                        {displayTitle}
+                      </h2>
                       <div className="flex flex-col gap-y-[var(--fm)]">
                         <div className="flex flex-col gap-0">
                           <div>{sName}</div>
                           {addr && <div className="whitespace-pre-wrap">{addr}</div>}
                         </div>
                         <div className="flex flex-col gap-0">
-                          {mail && <div><a href={`mailto:${mail}`} className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer">{mail}</a></div>}
-                          {ph   && <div><a href={`tel:${ph}`}       className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer tabular-nums">{ph}</a></div>}
+                          {mail && (
+                            <div>
+                              <a
+                                href={`mailto:${mail}`}
+                                className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer"
+                              >
+                                {mail}
+                              </a>
+                            </div>
+                          )}
+                          {ph && (
+                            <div>
+                              <a
+                                href={formatTelHref(ph)}
+                                className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer tabular-nums"
+                              >
+                                {ph}
+                              </a>
+                            </div>
+                          )}
                         </div>
                         {insta && (
                           <div>
-                            <a href={insta} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer">
+                            <a
+                              href={insta}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer"
+                            >
                               Instagram
                             </a>
                           </div>
@@ -389,24 +478,25 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               return null;
             })}
-            {!contentBlocks.some((b) => b._type === 'contactBlock') && (() => {
-              const lastBlock = contentBlocks[contentBlocks.length - 1];
-              const isLastText = lastBlock && (
-                lastBlock._type === 'textBlock' ||
-                lastBlock._type === 'teamBlock' ||
-                lastBlock._type === 'peopleListBlock' ||
-                lastBlock._type === 'applicationsBlock'
-              );
-              const contactMargin = isLastText ? 'mt-[calc(3.5*var(--fm))]' : 'mt-[calc(2*var(--fm))]';
+            {!contentBlocks.some((b) => b._type === 'contactBlock') &&
+              (() => {
+                const lastBlock = contentBlocks[contentBlocks.length - 1];
+                const isLastText =
+                  lastBlock &&
+                  (lastBlock._type === 'textBlock' ||
+                    lastBlock._type === 'teamBlock' ||
+                    lastBlock._type === 'peopleListBlock' ||
+                    lastBlock._type === 'applicationsBlock');
+                const contactMargin = isLastText
+                  ? 'mt-[calc(3.5*var(--fm))]'
+                  : 'mt-[calc(2*var(--fm))]';
 
-              return (
-                <div className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${contactMargin}`}>
-                  <div className="text-measure">
-                    {renderStudioContactDetails()}
+                return (
+                  <div className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${contactMargin}`}>
+                    <div className="text-measure">{renderStudioContactDetails()}</div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
           </div>
         </div>
       ) : (
@@ -417,17 +507,17 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
               <div className="text-measure flex flex-col text-black text-[1.125rem] md:text-[1.2rem] leading-(--line-height) hyphens-none">
                 <div>
                   <h1 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
-                    {locale === 'en' ? 'Studio Tenev — Architects Bergen' : 'Studio Tenev — Arkitekt Bergen'}
+                    {isEn ? 'Studio Tenev — Architects Bergen' : 'Studio Tenev — Arkitekt Bergen'}
                   </h1>
                   <p>
-                    {locale === 'en'
+                    {isEn
                       ? 'Studio Tenev is an architecture practice established in 2024 by Daniel Tenev, based in the heart of Bergen, Norway. We work on a wide range of projects, from interior architecture and renovation to new construction, private houses, cabins, office buildings, and public and cultural spaces.'
                       : 'Studio Tenev er et arkitektkontor etablert i 2024 av Daniel Tenev, med base i hjertet av Bergen sentrum. Vi arbeider med et bredt spekter av prosjekter, fra interiørarkitektur og rehabilitering til nybygg, eneboliger, hytter, kontorbygg og offentlige og kulturelle bygg.'}
                   </p>
                   <div className="mt-[calc(2*var(--fm))] flex justify-start items-baseline gap-x-[2em] w-full !indent-0 [text-indent:0] text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
                     <div>
                       <Link
-                        href="/tjenester"
+                        href={localePath('/tjenester')}
                         className="underline underline-offset-4 decoration-1 cursor-pointer inline-block"
                       >
                         {t('ourServices')}
@@ -435,7 +525,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                     </div>
                     <div>
                       <Link
-                        href="/kontakt"
+                        href={localePath('/kontakt')}
                         className="underline underline-offset-4 decoration-1 cursor-pointer inline-block"
                       >
                         {t('bookConsultation')}
@@ -443,9 +533,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                     </div>
                   </div>
                 </div>
-                <div className="mt-[calc(3.5*var(--fm))]">
-                  {renderStudioContactDetails()}
-                </div>
+                <div className="mt-[calc(3.5*var(--fm))]">{renderStudioContactDetails()}</div>
               </div>
             </div>
           </div>

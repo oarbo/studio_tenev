@@ -8,7 +8,8 @@ import { toBritishEnglish } from './britishEnglish';
  */
 export const portableTextComponents = {
   marks: {
-    caps: ({ children }: any) => React.createElement('span', { className: 'tracking-[0.02em]' }, children),
+    caps: ({ children }: { children?: React.ReactNode }) =>
+      React.createElement('span', { className: 'tracking-[0.02em]' }, children),
   },
 };
 
@@ -122,7 +123,7 @@ export function formatPortableText<T extends PortableTextBlock>(blocks?: T[], la
       return block;
     }
 
-    const newChildren: any[] = [];
+    const newChildren: typeof block.children = [];
 
     block.children.forEach((child, childIdx) => {
       if (typeof child?.text === 'string') {

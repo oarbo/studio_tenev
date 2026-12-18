@@ -72,12 +72,12 @@ export default defineType({
           ],
           preview: {
             select: { title: 'title', blocks: 'text' },
-            prepare(selection) {
-              const block = (selection.blocks || []).find((b: any) => b._type === 'block');
+            prepare(selection: { title?: string; blocks?: Array<{ _type?: string; children?: Array<{ _type?: string; text?: string }> }> }) {
+              const block = (selection.blocks || []).find((b) => b._type === 'block');
               const text = block
                 ? block.children
-                    ?.filter((c: any) => c._type === 'span')
-                    ?.map((c: any) => c.text)
+                    ?.filter((c) => c._type === 'span')
+                    ?.map((c) => c.text || '')
                     ?.join('')
                 : '';
               return {
@@ -103,7 +103,14 @@ export default defineType({
               name: 'image',
               title: 'Bilde',
               type: 'image',
-              options: { hotspot: true }
+              options: { hotspot: true },
+              fields: [
+                defineField({
+                  name: 'alt',
+                  title: 'Alternativ tekst (SEO og tilgjengelighet)',
+                  type: 'string',
+                }),
+              ],
             }),
             defineField({
               name: 'caption',
@@ -490,6 +497,11 @@ export default defineType({
       name: 'instagram',
       title: 'Instagram URL',
       type: 'url',
+    }),
+    defineField({
+      name: 'seo',
+      title: 'SEO & Deling',
+      type: 'seo',
     }),
   ],
 });

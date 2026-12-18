@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import SanityImage, { SanityHotspot } from './SanityImage';
 import { formatTypography, renderTypography, formatYearRange } from '@/utils/typography';
@@ -124,7 +124,7 @@ function ClampedText({
       }
 
       if (best > 0 && best < words.length) {
-        let candidateWords = words.slice(0, best);
+        const candidateWords = words.slice(0, best);
         candidateWords[candidateWords.length - 1] = candidateWords[candidateWords.length - 1].replace(/[,.;:–—\s]+$/, '');
         let candidateText = candidateWords.join(' ') + '\u00A0…';
         el.textContent = candidateText;
@@ -187,7 +187,7 @@ export default function ProjectList({
   selectedTags = [],
   onToggleTag,
 }: ProjectListProps) {
-  const { locale, t, translateStatus, translateTag } = useLanguage();
+  const { locale, localePath, t, translateStatus, translateTag } = useLanguage();
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -381,7 +381,7 @@ export default function ProjectList({
           const isExpandable = isProjectExpandable(item);
           const isExpanded = Boolean(isExpandable && activeId === item._id);
           const canVisitProjectPage = Boolean(item.slug && (item.hasProjectPage ?? item.coverImage));
-          const projectHref = item.slug ? `/work/${item.slug}` : undefined;
+          const projectHref = item.slug ? localePath(`/work/${item.slug}`) : undefined;
           const projectTags = getProjectTags(item);
           const displayTitle = (locale === 'en' && item.titleEn) ? item.titleEn : item.title;
           const displaySummary = (locale === 'en' && item.summaryEn) ? item.summaryEn : item.summary;
@@ -398,17 +398,23 @@ export default function ProjectList({
                 <div className={`${listContainerClass} border-t border-black`} />
 
                 {/* Row Container */}
-                {isExpandable ? (
-                  <div
-                    onClick={(e) => {
-                      const target = e.target as HTMLElement;
-                      if (!target.closest('button')) {
-                        toggleItem(item._id);
-                      }
-                    }}
-                    className={`${listContainerClass} flex justify-between items-baseline ${listColumnsGridClass} pt-1.5 pb-[calc(0.5*var(--fm))] text-left cursor-pointer group`}
-                  >
-                    {/* Name: fungerer som tastaturnavigerbar ekspander-knapp */}
+                <div
+                  onClick={
+                    isExpandable
+                      ? (e) => {
+                          const target = e.target as HTMLElement;
+                          if (!target.closest('button')) {
+                            toggleItem(item._id);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={`${listContainerClass} flex justify-between items-baseline ${listColumnsGridClass} pt-1.5 pb-[calc(0.5*var(--fm))] text-left ${
+                    isExpandable ? 'cursor-pointer group' : 'cursor-default'
+                  }`}
+                >
+                  {/* Name */}
+                  {isExpandable ? (
                     <button
                       type="button"
                       aria-expanded={isExpanded}
@@ -417,57 +423,44 @@ export default function ProjectList({
                     >
                       {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                     </button>
-
-                    {/* Type (hidden on mobile; each tag is individually clickable) */}
-                    <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0">
-                      {renderTagList(projectTags)}
-                    </div>
-
-                    {/* Size (hidden on mobile) */}
-                    <div className="hidden md:block md:col-span-1 xl:col-span-1 tabular-nums whitespace-nowrap group-hover:opacity-70 transition-opacity">
-                      {item.size?.value ? `${item.size.value}\u00A0${(item.size.unit || 'm²').trim()}` : ''}
-                    </div>
-
-                    {/* Year */}
-                    <div className="flex-shrink-0 md:col-span-2 xl:col-span-1 tabular-nums whitespace-nowrap text-right xl:text-left group-hover:opacity-70 transition-opacity">
-                      {dateStr || ''}
-                    </div>
-
-                    {/* Status (hidden on mobile and tablet, shown on xl desktop) */}
-                    <div className="hidden xl:block xl:col-span-1 min-w-0 group-hover:opacity-70 transition-opacity">
-                      {displayStatus}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className={`${listContainerClass} flex justify-between items-baseline ${listColumnsGridClass} pt-1.5 pb-[calc(0.5*var(--fm))] text-left cursor-default`}
-                  >
-                    {/* Name */}
+                  ) : (
                     <div className="flex-1 min-w-0 pr-4 max-md:whitespace-nowrap max-md:truncate md:col-span-5 xl:col-span-1 md:pr-0 font-normal">
                       {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                     </div>
+                  )}
 
-                    {/* Type (hidden on mobile; each tag is individually clickable) */}
-                    <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0">
-                      {renderTagList(projectTags)}
-                    </div>
-
-                    {/* Size (hidden on mobile) */}
-                    <div className="hidden md:block md:col-span-1 xl:col-span-1 tabular-nums whitespace-nowrap">
-                      {item.size?.value ? `${item.size.value}\u00A0${(item.size.unit || 'm²').trim()}` : ''}
-                    </div>
-
-                    {/* Year */}
-                    <div className="flex-shrink-0 md:col-span-2 xl:col-span-1 tabular-nums whitespace-nowrap text-right xl:text-left">
-                      {dateStr || ''}
-                    </div>
-
-                    {/* Status (hidden on mobile and tablet, shown on xl desktop) */}
-                    <div className="hidden xl:block xl:col-span-1 min-w-0">
-                      {displayStatus}
-                    </div>
+                  {/* Type (hidden on mobile; each tag is individually clickable) */}
+                  <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0">
+                    {renderTagList(projectTags)}
                   </div>
-                )}
+
+                  {/* Size (hidden on mobile) */}
+                  <div
+                    className={`hidden md:block md:col-span-1 xl:col-span-1 tabular-nums whitespace-nowrap ${
+                      isExpandable ? 'group-hover:opacity-70 transition-opacity' : ''
+                    }`}
+                  >
+                    {item.size?.value ? `${item.size.value}\u00A0${(item.size.unit || 'm²').trim()}` : ''}
+                  </div>
+
+                  {/* Year */}
+                  <div
+                    className={`flex-shrink-0 md:col-span-2 xl:col-span-1 tabular-nums whitespace-nowrap text-right xl:text-left ${
+                      isExpandable ? 'group-hover:opacity-70 transition-opacity' : ''
+                    }`}
+                  >
+                    {dateStr || ''}
+                  </div>
+
+                  {/* Status (hidden on mobile and tablet, shown on xl desktop) */}
+                  <div
+                    className={`hidden xl:block xl:col-span-1 min-w-0 ${
+                      isExpandable ? 'group-hover:opacity-70 transition-opacity' : ''
+                    }`}
+                  >
+                    {displayStatus}
+                  </div>
+                </div>
 
                 {/* Expanded Content (snappy & instantaneous) */}
                 {isExpandable && isExpanded && (

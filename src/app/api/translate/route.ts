@@ -2,6 +2,71 @@ import { NextResponse } from 'next/server';
 import { applySmartQuotes } from '@/utils/typography';
 import { toBritishEnglish } from '@/utils/britishEnglish';
 
+const MAX_TRANSLATE_CHARS = 8000;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 30;
+
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(clientKey: string): boolean {
+  const now = Date.now();
+  const entry = rateLimitStore.get(clientKey);
+  if (!entry || now > entry.resetAt) {
+    rateLimitStore.set(clientKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function isAuthorizedOrigin(request: Request): boolean {
+  // Dersom egen hemmelig nøkkel er konfigurert, sjekk den først
+  const secret = process.env.TRANSLATE_API_SECRET;
+  if (secret) {
+    const provided = request.headers.get('x-translate-secret');
+    if (provided === secret) return true;
+  }
+
+  // Kun tillat kall fra egen opprinnelse (Sanity Studio på /admin)
+  const reqUrl = new URL(request.url);
+  const origin = request.headers.get('origin');
+  const referer = request.headers.get('referer');
+
+  if (origin) {
+    try {
+      if (new URL(origin).host === reqUrl.host) return true;
+    } catch {
+      return false;
+    }
+  }
+
+  if (referer) {
+    try {
+      const refUrl = new URL(referer);
+      if (refUrl.host === reqUrl.host && refUrl.pathname.startsWith('/admin')) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
+function parseGoogleSegments(data: unknown): string | null {
+  if (Array.isArray(data) && Array.isArray(data[0])) {
+    return data[0]
+      .map((segment: unknown) => (Array.isArray(segment) && typeof segment[0] === 'string' ? segment[0] : ''))
+      .filter(Boolean)
+      .join('');
+  }
+  return null;
+}
+
 async function translateWithGooglePost(text: string, from: string, to: string): Promise<string> {
   const params = new URLSearchParams({
     client: 'gtx',
@@ -25,13 +90,8 @@ async function translateWithGooglePost(text: string, from: string, to: string): 
     throw new Error(`Google POST upstream returned ${res.status}`);
   }
 
-  const data = await res.json();
-  if (Array.isArray(data) && Array.isArray(data[0])) {
-    return data[0]
-      .map((segment: any) => (Array.isArray(segment) ? segment[0] : ''))
-      .filter(Boolean)
-      .join('');
-  }
+  const parsed = parseGoogleSegments(await res.json());
+  if (parsed !== null) return parsed;
   throw new Error('Google POST unexpected format');
 }
 
@@ -51,9 +111,8 @@ async function translateWithMyMemory(text: string, from: string, to: string): Pr
     throw new Error(`MyMemory upstream returned ${res.status}`);
   }
 
-  const data = await res.json();
+  const data: { responseData?: { translatedText?: string } } = await res.json();
   if (data?.responseData?.translatedText) {
-    // Decode basic HTML entities if any
     return data.responseData.translatedText
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
@@ -80,13 +139,8 @@ async function translateWithGoogleGet(text: string, from: string, to: string): P
     throw new Error(`Google GET upstream returned ${res.status}`);
   }
 
-  const data = await res.json();
-  if (Array.isArray(data) && Array.isArray(data[0])) {
-    return data[0]
-      .map((segment: any) => (Array.isArray(segment) ? segment[0] : ''))
-      .filter(Boolean)
-      .join('');
-  }
+  const parsed = parseGoogleSegments(await res.json());
+  if (parsed !== null) return parsed;
   throw new Error('Google GET unexpected format');
 }
 
@@ -94,25 +148,22 @@ async function translateSingleChunk(chunk: string, from: string, to: string): Pr
   const trimmed = chunk.trim();
   if (!trimmed) return '';
 
-  // 1. Forsøk Google POST (raskest og støtter lengre tekst)
   try {
     return await translateWithGooglePost(trimmed, from, to);
-  } catch (err: any) {
-    console.warn('Translate provider 1 (Google POST) failed:', err?.message);
+  } catch (err) {
+    console.warn('Translate provider 1 (Google POST) failed:', err instanceof Error ? err.message : err);
   }
 
-  // 2. Fallback til MyMemory (uavhengig motor, aldri rammet av Google 429)
   try {
     return await translateWithMyMemory(trimmed, from, to);
-  } catch (err: any) {
-    console.warn('Translate provider 2 (MyMemory) failed:', err?.message);
+  } catch (err) {
+    console.warn('Translate provider 2 (MyMemory) failed:', err instanceof Error ? err.message : err);
   }
 
-  // 3. Fallback til Google GET Chrome extension client
   try {
     return await translateWithGoogleGet(trimmed, from, to);
-  } catch (err: any) {
-    console.warn('Translate provider 3 (Google GET) failed:', err?.message);
+  } catch (err) {
+    console.warn('Translate provider 3 (Google GET) failed:', err instanceof Error ? err.message : err);
   }
 
   throw new Error('Alle oversettelsestjenester var midlertidig utilgjengelige.');
@@ -120,14 +171,36 @@ async function translateSingleChunk(chunk: string, from: string, to: string): Pr
 
 export async function POST(request: Request) {
   try {
+    if (!isAuthorizedOrigin(request)) {
+      return NextResponse.json({ error: 'Ingen tilgang.' }, { status: 403 });
+    }
+
+    const clientIp =
+      request.headers.get('cf-connecting-ip') ||
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      'unknown';
+
+    if (!checkRateLimit(clientIp)) {
+      return NextResponse.json(
+        { error: 'For mange forespørsler. Prøv igjen om ett minutt.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
-    const { text, from = 'no', to = 'en-GB' } = body;
+    const { text, from = 'no', to = 'en-GB' } = body ?? {};
 
     if (!text || typeof text !== 'string' || text.trim() === '') {
       return NextResponse.json({ translatedText: '' });
     }
 
-    // Del opp i avsnitt dersom teksten inneholder flere blokker
+    if (text.length > MAX_TRANSLATE_CHARS) {
+      return NextResponse.json(
+        { error: `Teksten overstiger maksgrensen på ${MAX_TRANSLATE_CHARS} tegn.` },
+        { status: 413 }
+      );
+    }
+
     const paragraphs = text.split(/\n\s*\n/);
     const translatedParagraphs: string[] = [];
 
@@ -142,17 +215,19 @@ export async function POST(request: Request) {
 
     let result = translatedParagraphs.join('\n\n');
 
-    // Sikre konsekvent britisk engelsk (British English) ved oversettelse til engelsk
-    if (to.toLowerCase().startsWith('en')) {
+    if (typeof to === 'string' && to.toLowerCase().startsWith('en')) {
       result = toBritishEnglish(result);
     }
 
     result = applySmartQuotes(result);
     return NextResponse.json({ translatedText: result || applySmartQuotes(text) });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Translation error:', error);
     return NextResponse.json(
-      { error: 'Kunne ikke oversette teksten', details: error?.message },
+      {
+        error: 'Kunne ikke oversette teksten',
+        details: error instanceof Error ? error.message : 'Ukjent feil',
+      },
       { status: 500 }
     );
   }

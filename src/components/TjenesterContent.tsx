@@ -25,7 +25,7 @@ export default function TjenesterContent() {
               </p>
               <p>
                 {isEn
-                  ? 'We guide you through the entire design and construction process. Whether you are planning a new private residence, a holiday home, an extension, a renovation, or property development on a larger scale, our goal is to realize the full potential of each project through close dialogue and architectural precision.'
+                  ? 'We guide you through the entire design and construction process. Whether you are planning a new private residence, a holiday home, an extension, a renovation, or property development on a larger scale, our goal is to realise the full potential of each project through close dialogue and architectural precision.'
                   : 'Vi er med deg gjennom hele design- og byggeprosessen. Uansett om du planlegger en ny enebolig, en fritidsbolig, et tilbygg, en ombygging eller eiendomsutvikling i større skala, er vårt mål å realisere det fulle potensialet i hvert prosjekt gjennom tett dialog og faglig presisjon.'}
               </p>
             </div>

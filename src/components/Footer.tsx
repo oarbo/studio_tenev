@@ -1,12 +1,13 @@
 import React from 'react';
-import { client, getSiteSettingsQuery } from '@/sanity/client';
+import { getSiteSettings } from '@/sanity/client';
+import { formatTelHref } from '@/utils/format';
 import FooterClient from './FooterClient';
 
 export default async function Footer() {
-  const siteSettings = await client.fetch(getSiteSettingsQuery).catch(() => null);
+  const siteSettings = await getSiteSettings();
   const currentYear = new Date().getFullYear();
   const phone = siteSettings?.contactPhone || '+47 950 40 910';
-  const phoneHref = `tel:${phone.replace(/\s+/g, '')}`;
+  const phoneHref = formatTelHref(phone);
 
   return (
     <FooterClient

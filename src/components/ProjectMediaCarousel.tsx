@@ -105,7 +105,6 @@ function getSlideItemDimensions(
 function ProjectMediaStaticView({
   slide,
   title,
-  singleSlide = false,
   isInline = false,
 }: {
   slide: ProjectMediaSlide;
@@ -122,24 +121,6 @@ function ProjectMediaStaticView({
     }
     return slide.aspectRatio;
   });
-
-  useEffect(() => {
-    if (!slide.videoUrl) return;
-    if (videoAspectCache.has(slide.videoUrl)) {
-      setVideoAspect(videoAspectCache.get(slide.videoUrl));
-      return;
-    }
-    const probeVid = document.createElement('video');
-    probeVid.preload = 'metadata';
-    probeVid.src = slide.videoUrl;
-    probeVid.onloadedmetadata = () => {
-      if (probeVid.videoWidth && probeVid.videoHeight) {
-        const ratio = probeVid.videoWidth / probeVid.videoHeight;
-        videoAspectCache.set(slide.videoUrl!, ratio);
-        setVideoAspect(ratio);
-      }
-    };
-  }, [slide.videoUrl]);
 
   const effectiveAspect = videoAspect || slide.aspectRatio || 1.4;
 
@@ -221,14 +202,16 @@ function ProjectMediaStaticView({
           />
         </div>
       )}
-      <MediaLightbox
-        slides={[slide]}
-        initialIndex={0}
-        isOpen={lightboxOpen}
-        onClose={() => setLightboxOpen(false)}
-        title={title}
-        locale={locale}
-      />
+      {lightboxOpen && (
+        <MediaLightbox
+          slides={[slide]}
+          initialIndex={0}
+          isOpen={lightboxOpen}
+          onClose={() => setLightboxOpen(false)}
+          title={title}
+          locale={locale}
+        />
+      )}
     </div>
   );
 }
@@ -271,41 +254,6 @@ function ProjectMediaCarouselInner({
     }
     return initial;
   });
-
-  // Henter eksakte dimensjoner for alle videoer umiddelbart med usynlig probe
-  useEffect(() => {
-    let isCancelled = false;
-    displaySlides.forEach((slide) => {
-      if (!slide.videoUrl) return;
-      if (videoAspectCache.has(slide.videoUrl)) {
-        const cached = videoAspectCache.get(slide.videoUrl)!;
-        setVideoAspects((prev) => {
-          if (prev[slide.videoUrl!] === cached) return prev;
-          return { ...prev, [slide.videoUrl!]: cached };
-        });
-        return;
-      }
-
-      const probeVid = document.createElement('video');
-      probeVid.preload = 'metadata';
-      probeVid.src = slide.videoUrl;
-      probeVid.onloadedmetadata = () => {
-        if (isCancelled) return;
-        if (probeVid.videoWidth && probeVid.videoHeight) {
-          const ratio = probeVid.videoWidth / probeVid.videoHeight;
-          videoAspectCache.set(slide.videoUrl!, ratio);
-          setVideoAspects((prev) => {
-            if (prev[slide.videoUrl!] === ratio) return prev;
-            return { ...prev, [slide.videoUrl!]: ratio };
-          });
-        }
-      };
-    });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [displaySlides]);
 
   // Bygger sekvens for ekte uendelig rullering
   const infiniteSlides = React.useMemo(() => {
@@ -393,6 +341,7 @@ function ProjectMediaCarouselInner({
   const [isDesktop, setIsDesktop] = useState(false);
   const [cursorRole, setCursorRole] = useState<'prev' | 'next' | 'default'>('default');
   const latestMousePosRef = useRef<{ x: number; y: number } | null>(null);
+  const cursorRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const checkDesktop = () => {
@@ -400,7 +349,10 @@ function ProjectMediaCarouselInner({
     };
     checkDesktop();
     window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
+    return () => {
+      window.removeEventListener('resize', checkDesktop);
+      if (cursorRafRef.current !== null) cancelAnimationFrame(cursorRafRef.current);
+    };
   }, []);
 
   // Finner den sentrale aksen (X-posisjon på skjermen) for det aktive/midtstilte bildet
@@ -437,47 +389,32 @@ function ProjectMediaCarouselInner({
     return closestCenter;
   }, [emblaApi]);
 
-  // Oppdaterer peker (< eller >) basert på om musen er til venstre eller høyre for bildets sentrale akse
+  // Oppdaterer peker (< eller >) rAF-throttlet basert på om musen er til venstre eller høyre for bildets sentrale akse
   const updateCursorOnMove = useCallback(
     (clientX: number, clientY: number) => {
       if (typeof window === 'undefined' || window.innerWidth < 1280) return;
 
       latestMousePosRef.current = { x: clientX, y: clientY };
 
-      const bandEl = bandRef.current;
-      if (!bandEl) return;
-      const bandRect = bandEl.getBoundingClientRect();
+      if (cursorRafRef.current !== null) return;
+      cursorRafRef.current = requestAnimationFrame(() => {
+        cursorRafRef.current = null;
+        const pos = latestMousePosRef.current;
+        const bandEl = bandRef.current;
+        if (!pos || !bandEl) return;
 
-      // Utenfor bildebåndet vertikalt -> normal cursor
-      if (clientY < bandRect.top || clientY > bandRect.bottom) {
-        setCursorRole('default');
-        return;
-      }
+        const bandRect = bandEl.getBoundingClientRect();
+        if (pos.y < bandRect.top || pos.y > bandRect.bottom) {
+          setCursorRole('default');
+          return;
+        }
 
-      const centerAxis = getCenterSlideAxis();
-      setCursorRole(clientX < centerAxis ? 'prev' : 'next');
+        const centerAxis = getCenterSlideAxis();
+        setCursorRole(pos.x < centerAxis ? 'prev' : 'next');
+      });
     },
     [getCenterSlideAxis]
   );
-
-  // Lytter til global musebevegelse for umiddelbar respons over bildebåndet på desktop
-  useEffect(() => {
-    if (!isDesktop) return;
-
-    const handleWindowMouseMove = (e: MouseEvent) => {
-      const bandEl = bandRef.current;
-      if (!bandEl) return;
-      const bandRect = bandEl.getBoundingClientRect();
-      if (e.clientY >= bandRect.top && e.clientY <= bandRect.bottom) {
-        updateCursorOnMove(e.clientX, e.clientY);
-      } else {
-        setCursorRole('default');
-      }
-    };
-
-    window.addEventListener('mousemove', handleWindowMouseMove, { passive: true });
-    return () => window.removeEventListener('mousemove', handleWindowMouseMove);
-  }, [isDesktop, updateCursorOnMove]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     pointerStartRef.current = { x: e.clientX, y: e.clientY };
@@ -719,7 +656,7 @@ function ProjectMediaCarouselInner({
         style={{ height: containerHeightCss }}
         ref={(node) => {
           emblaRef(node);
-          (bandRef as any).current = node;
+          bandRef.current = node;
         }}
       >
         <div
@@ -728,6 +665,9 @@ function ProjectMediaCarouselInner({
         >
           {infiniteSlides.map((slide, index) => {
             const isInitialSlide = index === startIndex;
+            const isAdjacentSlide =
+              index === startIndex + 1 ||
+              index === (startIndex - 1 >= 0 ? startIndex - 1 : infiniteSlides.length - 1);
             const dynamicAspect = slide.videoUrl ? videoAspects[slide.videoUrl] : undefined;
             const slideAspect = dynamicAspect || slide.aspectRatio || 1.4;
             const dims = getSlideItemDimensions(
@@ -774,7 +714,7 @@ function ProjectMediaCarouselInner({
                       muted
                       loop
                       playsInline
-                      preload="auto"
+                      preload={isInitialSlide ? 'auto' : 'metadata'}
                       onLoadedMetadata={(e) => {
                         const vid = e.currentTarget;
                         if (vid.videoWidth && vid.videoHeight) {
@@ -794,8 +734,8 @@ function ProjectMediaCarouselInner({
                       fill
                       lqip={slide.lqip}
                       hotspot={slide.hotspot}
-                      loading="eager"
-                      fetchPriority={isInitialSlide ? 'high' : undefined}
+                      loading={isInitialSlide || isAdjacentSlide ? 'eager' : 'lazy'}
+                      fetchPriority={isInitialSlide && !isInline ? 'high' : undefined}
                       className={`${singleSlide || isDrawings || isInline ? 'object-contain' : 'object-contain md:object-cover'} select-none pointer-events-none`}
                       sizes={dims.sizes}
                       draggable={false}
@@ -823,14 +763,16 @@ function ProjectMediaCarouselInner({
           />
         </div>
       )}
-      <MediaLightbox
-        slides={displaySlides}
-        initialIndex={lightboxIndex ?? 0}
-        isOpen={lightboxIndex !== null}
-        onClose={() => setLightboxIndex(null)}
-        title={title}
-        locale={locale}
-      />
+      {lightboxIndex !== null && (
+        <MediaLightbox
+          slides={displaySlides}
+          initialIndex={lightboxIndex}
+          isOpen={true}
+          onClose={() => setLightboxIndex(null)}
+          title={title}
+          locale={locale}
+        />
+      )}
     </div>
   );
 }

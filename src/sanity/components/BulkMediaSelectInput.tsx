@@ -5,6 +5,8 @@ import {
   ArrayInputFunctionsProps,
   ArrayOfObjectsFunctions,
   ArrayOfObjectsInputProps,
+  ArraySchemaType,
+  ObjectItem,
   set,
   useClient,
 } from 'sanity';
@@ -151,7 +153,7 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
 
   // Egendefinert bunnseksjon som setter + Add item... til venstre og + Add multiple... til høyre
   const CustomArrayFunctions = useCallback(
-    (arrayFunctionsProps: ArrayInputFunctionsProps<any, any>) => {
+    (arrayFunctionsProps: ArrayInputFunctionsProps<ObjectItem, ArraySchemaType>) => {
       return (
         <ArrayOfObjectsFunctions {...arrayFunctionsProps}>
           <Button
@@ -174,7 +176,7 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
       {/* 100% original Sanity listevisning med CustomArrayFunctions nederst */}
       {props.renderDefault({
         ...props,
-        arrayFunctions: CustomArrayFunctions,
+        arrayFunctions: CustomArrayFunctions as ArrayOfObjectsInputProps['arrayFunctions'],
       })}
 
       {/* DIALOG: Velg flere bilder fra Sanity Mediebibliotek */}
@@ -314,6 +316,7 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                               }}
                             />
                           ) : (
+                            /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={thumb || asset.url}
                               alt={asset.originalFilename || ''}

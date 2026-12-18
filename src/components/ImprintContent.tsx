@@ -16,7 +16,6 @@ interface ImprintContentProps {
   studioName?: string;
   address?: string;
   contactEmail?: string;
-  contactPhone?: string;
   credits?: (ProjectCreditItem | string)[];
 }
 
@@ -24,7 +23,6 @@ export default function ImprintContent({
   studioName = 'Studio Tenev AS',
   address = 'Strandgaten 86, 5004 Bergen',
   contactEmail = 'hello@studiotenev.com',
-  contactPhone = '+47 950 40 910',
   credits = [],
 }: ImprintContentProps) {
   const { locale } = useLanguage();

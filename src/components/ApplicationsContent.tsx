@@ -2,34 +2,17 @@
 
 import React from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { renderTextWithEmail } from '@/utils/renderTextWithEmail';
 
 interface ApplicationsContentProps {
   text?: string;
   textEn?: string;
 }
 
-function renderTextWithEmail(text: string) {
-  const parts = text.split(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g);
-  return parts.map((part, i) => {
-    if (part.includes('@')) {
-      return (
-        <a
-          key={i}
-          href={`mailto:${part}`}
-          className="underline underline-offset-4 hover:opacity-70 transition-opacity whitespace-nowrap"
-        >
-          {part}
-        </a>
-      );
-    }
-    return part;
-  });
-}
-
 export default function ApplicationsContent({ text, textEn }: ApplicationsContentProps) {
   const { locale, t } = useLanguage();
   const isEn = locale === 'en';
-  const displayText = isEn ? (textEn || text) : text;
+  const displayText = isEn ? textEn || text : text;
 
   return (
     <div className="w-full px-side-padding pt-content-top mb-[calc(7*var(--fm))] md:mb-42">

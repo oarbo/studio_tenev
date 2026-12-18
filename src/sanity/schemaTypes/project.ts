@@ -472,12 +472,12 @@ export const projectType = defineType({
           ],
           preview: {
             select: { title: 'title', blocks: 'text', disabled: 'disabled' },
-            prepare(selection) {
-              const block = (selection.blocks || []).find((b: any) => b._type === 'block');
+            prepare(selection: { title?: string; blocks?: Array<{ _type?: string; children?: Array<{ _type?: string; text?: string }> }>; disabled?: boolean }) {
+              const block = (selection.blocks || []).find((b) => b._type === 'block');
               const text = block
                 ? block.children
-                    ?.filter((c: any) => c._type === 'span')
-                    ?.map((c: any) => c.text)
+                    ?.filter((c) => c._type === 'span')
+                    ?.map((c) => c.text || '')
                     ?.join('')
                 : '';
               const prefix = selection.disabled ? '🚫 [Deaktivert] ' : '';
@@ -505,7 +505,14 @@ export const projectType = defineType({
               name: 'image',
               title: 'Bilde',
               type: 'image',
-              options: { hotspot: true }
+              options: { hotspot: true },
+              fields: [
+                defineField({
+                  name: 'alt',
+                  title: 'Alternativ tekst (SEO og tilgjengelighet)',
+                  type: 'string',
+                }),
+              ],
             }),
             defineField({
               name: 'caption',
@@ -832,10 +839,10 @@ export const projectType = defineType({
               singleSlide: 'singleSlide',
               disabled: 'disabled',
             },
-            prepare(selection) {
+            prepare(selection: { title?: string; items?: Array<{ size?: string }>; singleSlide?: boolean; disabled?: boolean }) {
               const count = Array.isArray(selection.items) ? selection.items.length : 0;
               const modeLabel = selection.singleSlide ? ' (1 om gangen)' : ' (Karusell)';
-              const hasFull = Array.isArray(selection.items) && selection.items.some((it: any) => it?.size === 'full');
+              const hasFull = Array.isArray(selection.items) && selection.items.some((it) => it?.size === 'full');
               const fullLabel = hasFull ? ' [Har fullskjerm]' : '';
               const prefix = selection.disabled ? '🚫 [Deaktivert] ' : '';
               return {
@@ -994,6 +1001,13 @@ export const projectType = defineType({
                       title: 'Bilde',
                       type: 'image',
                       options: { hotspot: true },
+                      fields: [
+                        defineField({
+                          name: 'alt',
+                          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+                          type: 'string',
+                        }),
+                      ],
                     }),
                     defineField({
                       name: 'caption',
@@ -1129,12 +1143,12 @@ export const projectType = defineType({
                   ],
                   preview: {
                     select: { title: 'title', blocks: 'text' },
-                    prepare(selection) {
-                      const block = (selection.blocks || []).find((b: any) => b._type === 'block');
+                    prepare(selection: { title?: string; blocks?: Array<{ _type?: string; children?: Array<{ _type?: string; text?: string }> }> }) {
+                      const block = (selection.blocks || []).find((b) => b._type === 'block');
                       const text = block
                         ? block.children
-                            ?.filter((c: any) => c._type === 'span')
-                            ?.map((c: any) => c.text)
+                            ?.filter((c) => c._type === 'span')
+                            ?.map((c) => c.text || '')
                             ?.join('')
                         : '';
                       return {
@@ -1190,6 +1204,11 @@ export const projectType = defineType({
       description: 'Valgfritt: Velg nyhetssaker som skal vises nederst på prosjektsiden. (Du kan koble herfra eller fra nyhetsmenyen i Sanity, aldri duplikater).',
       type: 'array',
       of: [{ type: 'reference', to: [{ type: 'news' }] }],
+    }),
+    defineField({
+      name: 'seo',
+      title: 'SEO & Deling (Valgfritt)',
+      type: 'seo',
     }),
   ],
   preview: {

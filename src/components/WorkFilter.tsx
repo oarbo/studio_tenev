@@ -23,12 +23,14 @@ export default function WorkFilter({ items, initialTag }: WorkFilterProps) {
   );
 
   React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const tag = params.get('tag');
-      if (tag && tag !== 'All') {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tag = params.get('tag');
+    if (tag && tag !== 'All') {
+      const raf = requestAnimationFrame(() => {
         setSelectedTags([tag]);
-      }
+      });
+      return () => cancelAnimationFrame(raf);
     }
   }, []);
 

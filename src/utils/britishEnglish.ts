@@ -103,7 +103,6 @@ const EXACT_WORDS: Record<string, string> = {
   fiber: 'fibre',
   fibers: 'fibres',
   caliber: 'calibre',
-  luster: 'lustre',
   somber: 'sombre',
   specter: 'spectre',
   specters: 'spectres',
@@ -184,10 +183,7 @@ const EXACT_WORDS: Record<string, string> = {
   wooly: 'woolly',
   plow: 'plough',
   plows: 'ploughs',
-  draft: 'draught', // trekk (luft) / fatøl
-  drafts: 'draughts',
   aging: 'ageing',
-  judgement: 'judgment',
   artifact: 'artefact',
   artifacts: 'artefacts',
 };

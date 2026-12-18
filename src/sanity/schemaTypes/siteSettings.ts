@@ -114,5 +114,24 @@ export default defineType({
         },
       ],
     }),
+    defineField({
+      name: 'defaultOgImage',
+      title: 'Standard delingsbilde (Open Graph, 1200×630)',
+      description: 'Brukes når forsiden, Work, Studio, Tjenester eller Kontakt deles i søk og sosiale medier. Faller automatisk tilbake på første forsidebilde hvis tomt.',
+      type: 'image',
+      options: { hotspot: true },
+      fields: [
+        defineField({
+          name: 'alt',
+          title: 'Alternativ tekst',
+          type: 'string',
+        }),
+      ],
+    }),
+    defineField({
+      name: 'seo',
+      title: 'Forside SEO-overstyring',
+      type: 'seo',
+    }),
   ],
 })

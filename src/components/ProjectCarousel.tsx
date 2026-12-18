@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useCallback, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import useEmblaCarousel from 'embla-carousel-react';
 import Link from 'next/link';
 import SanityImage, { SanityHotspot } from './SanityImage';
@@ -15,6 +15,7 @@ export interface ProjectCarouselItem {
   slug?: string;
   category?: string;
   coverImage?: string;
+  coverImageAlt?: string;
   image?: {
     url: string;
     aspectRatio: number;
@@ -28,75 +29,15 @@ interface ProjectCarouselProps {
 }
 
 /**
- * Statisk visning når listen eller valgt kategori kun har ett prosjekt.
- * Bildet midtstilles perfekt i visningsfeltet og fungerer ikke som en karusell.
- */
-function ProjectCarouselStaticView({ item }: { item: ProjectCarouselItem }) {
-  const { locale } = useLanguage();
-  const imgUrl = item.coverImage || item.image?.url;
-  const aspectRatio = item.image?.aspectRatio || 1.4;
-  const linkHref = item.slug ? `/work/${item.slug}` : `/work#project-${item._id}`;
-
-  return (
-    <div className="w-full bg-white carousel-hero-container carousel-tablet-view pt-20 pb-16 overflow-hidden relative cursor-default select-none">
-      <div className="w-full flex justify-center items-center h-[var(--carousel-h)] carousel-static-wrap" style={{ height: 'var(--carousel-h)' }}>
-        <div
-          className="relative select-none h-[var(--carousel-h)] carousel-static-card"
-          style={{
-            '--aspect': aspectRatio,
-            width: `calc(var(--carousel-h) * ${aspectRatio})`,
-            height: 'var(--carousel-h)',
-          } as React.CSSProperties}
-        >
-          <Link
-            href={linkHref}
-            prefetch={true}
-            className="block w-full h-full group cursor-pointer relative"
-            draggable={false}
-          >
-            <div
-              className="relative w-full overflow-hidden bg-gray-50 carousel-image-container"
-              style={{ height: 'var(--carousel-h)' }}
-            >
-              {imgUrl && (
-                <SanityImage
-                  src={imgUrl}
-                  alt={item.title}
-                  fill
-                  lqip={item.image?.lqip}
-                  hotspot={item.image?.hotspot}
-                  loading="eager"
-                  fetchPriority="high"
-                  quality={90}
-                  className="object-cover select-none pointer-events-none"
-                  sizes="(max-width: 768px) 100vw, (max-width: 1280px) 100vw, 85vw"
-                  draggable={false}
-                />
-              )}
-            </div>
-            {/* Title under */}
-            <div className="absolute top-full left-0 right-0 mt-3 carousel-caption text-black text-[1.125rem] font-normal leading-tight truncate hover:underline underline-offset-4 decoration-1 cursor-pointer">
-              {formatTypography(locale === 'en' && item.titleEn ? item.titleEn : item.title)}
-            </div>
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Karusellvisning for 2 eller flere prosjekter.
+ * Karusellvisning for prosjekter på /work.
  * Ved kun 2 prosjekter dupliseres prosjekt 2 slik at det vises både før og etter prosjekt 1 [B, A, B, A, B, A, B, A].
  */
 function ProjectCarouselInner({
   displayItems,
-  allItems,
 }: {
   displayItems: ProjectCarouselItem[];
-  allItems: ProjectCarouselItem[];
 }) {
-  const { locale } = useLanguage();
+  const { locale, localePath } = useLanguage();
   const isOneItem = displayItems.length === 1;
   const isTwoItems = displayItems.length === 2;
 
@@ -125,48 +66,13 @@ function ProjectCarouselInner({
       if (isOneItem) return false;
       // Slå av Embla drag på mus slik at klikk/hold på bildene ikke avbryter eller fryser animasjonen
       if (evt.type === 'mousedown') return false;
-      if ((evt as any)?.pointerType === 'mouse') return false;
+      if ('pointerType' in evt && (evt as PointerEvent).pointerType === 'mouse') return false;
       return true;
     },
     align: 'center',
     skipSnaps: false,
     duration: 18, // Rask og responsiv rulling uten forsinkelse
   });
-
-  // Forhåndslaster og forhåndsdekoder alle prosjektbilder i minnet (GPU/bitmap cache)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = window.innerWidth >= 768
-      ? (window.innerWidth * dpr >= 1800 ? 2560 : 1920)
-      : (window.innerWidth * dpr >= 800 ? 1080 : 750);
-
-    const buildUrl = (rawSrc: string, w: number) => {
-      try {
-        const u = new URL(rawSrc);
-        u.searchParams.set('auto', 'format');
-        u.searchParams.set('w', w.toString());
-        u.searchParams.set('q', '90');
-        u.searchParams.set('fit', 'max');
-        return u.href;
-      } catch {
-        return rawSrc;
-      }
-    };
-
-    allItems.forEach((item) => {
-      const rawUrl = item.coverImage || item.image?.url;
-      if (!rawUrl) return;
-
-      const fullUrl = buildUrl(rawUrl, targetW);
-      const img = new window.Image();
-      img.src = fullUrl;
-      if ('decode' in img) {
-        img.decode().catch(() => {});
-      }
-    });
-  }, [allItems]);
 
   // FLIP (First, Last, Invert, Play) kort-shuffling for karusellbilder
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -643,7 +549,10 @@ function ProjectCarouselInner({
             {infiniteItems.map((item, index) => {
               const imgUrl = item.coverImage || item.image?.url;
               const aspectRatio = item.image?.aspectRatio || 1.4;
-              const linkHref = item.slug ? `/work/${item.slug}` : `/work#project-${item._id}`;
+              const linkHref = item.slug
+                ? localePath(`/work/${item.slug}`)
+                : localePath(`/work#project-${item._id}`);
+              const displayTitle = locale === 'en' && item.titleEn ? item.titleEn : item.title;
               const isInitialSlide = index === startIndex;
               const isSecondaryVisible =
                 index === startIndex + 1 ||
@@ -703,13 +612,13 @@ function ProjectCarouselInner({
                         {imgUrl && (
                           <SanityImage
                             src={imgUrl}
-                            alt={item.title}
+                            alt={item.coverImageAlt || displayTitle}
                             fill
-                            placeholder="empty"
+                            lqip={item.image?.lqip}
                             hotspot={item.image?.hotspot}
-                            loading="eager"
-                            fetchPriority="high"
-                            quality={90}
+                            loading={isInitialSlide || isSecondaryVisible ? 'eager' : 'lazy'}
+                            fetchPriority={isInitialSlide ? 'high' : undefined}
+                            quality={85}
                             className="object-cover select-none pointer-events-none"
                             sizes="(max-width: 768px) 100vw, (max-width: 1280px) 100vw, 85vw"
                             draggable={false}
@@ -731,7 +640,7 @@ function ProjectCarouselInner({
                         }}
                         className="inline-block text-black text-[1.125rem] font-normal leading-tight truncate hover:underline underline-offset-4 decoration-1 cursor-pointer"
                       >
-                        {formatTypography(locale === 'en' && item.titleEn ? item.titleEn : item.title)}
+                        {formatTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                       </Link>
                     </div>
                   </div>
@@ -740,30 +649,6 @@ function ProjectCarouselInner({
             })}
           </div>
         </div>
-      </div>
-
-      {/* Skjult forhåndslaster som cacher alle bildestørrelser i nettleseren */}
-      <div
-        className="sr-only"
-        aria-hidden="true"
-        style={{ width: 0, height: 0, overflow: 'hidden', position: 'absolute' }}
-      >
-        {allItems.map((item) => {
-          const u = item.coverImage || item.image?.url;
-          if (!u) return null;
-          return (
-            <SanityImage
-              key={`precache-${item._id}`}
-              src={u}
-              alt=""
-              fill
-              sizes="(max-width: 768px) 85vw, 55vw"
-              loading="eager"
-              fetchPriority="low"
-              placeholder="empty"
-            />
-          );
-        })}
       </div>
     </div>
   );
@@ -794,5 +679,5 @@ export default function ProjectCarousel({ items }: ProjectCarouselProps) {
 
   if (!displayItems || displayItems.length === 0) return null;
 
-  return <ProjectCarouselInner displayItems={displayItems} allItems={items} />;
+  return <ProjectCarouselInner displayItems={displayItems} />;
 }

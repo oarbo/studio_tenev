@@ -62,13 +62,10 @@ export default function MediaLightbox({
     };
   }, [emblaApi, onSelect]);
 
-  // Sync index når initialIndex eller isOpen endres
+  // Sync Embla-posisjon når initialIndex eller isOpen endres (uten synkron setState i effect)
   useEffect(() => {
-    if (!isOpen) return;
-    setCurrentIndex(initialIndex);
-    if (emblaApi) {
-      emblaApi.scrollTo(initialIndex, true);
-    }
+    if (!isOpen || !emblaApi) return;
+    emblaApi.scrollTo(initialIndex, true);
   }, [initialIndex, isOpen, emblaApi]);
 
   // Lås bakgrunns-scroll når lightbox er åpen

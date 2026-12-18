@@ -150,15 +150,26 @@ export const translations: Record<Locale, Translations> = {
 };
 
 export const statusTranslations: Record<string, { no: string; en: string }> = {
-  'Under utvikling': { no: 'Under utvikling', en: 'Under development' },
-  'Under oppføring': { no: 'Under oppføring', en: 'Under construction' },
   'Ferdigstilt': { no: 'Ferdigstilt', en: 'Completed' },
-  'Mulighetsstudie': { no: 'Mulighetsstudie', en: 'Feasibility study' },
+  'Bygget': { no: 'Bygget', en: 'Built' },
+  'Under bygging': { no: 'Under bygging', en: 'Under construction' },
+  'Under oppføring': { no: 'Under oppføring', en: 'Under construction' },
+  'Under utvikling': { no: 'Under utvikling', en: 'In development' },
+  'I prosjektering': { no: 'I prosjektering', en: 'In planning' },
+  'Konkurranse': { no: 'Konkurranse', en: 'Competition' },
   'Konsept': { no: 'Konsept', en: 'Concept' },
+  'Ideprosjekt': { no: 'Ideprosjekt', en: 'Concept' },
+  'Ikke realisert': { no: 'Ikke realisert', en: 'Unrealised' },
+  'Fiktivt': { no: 'Fiktivt', en: 'Fictional' },
+  'Mulighetsstudie': { no: 'Mulighetsstudie', en: 'Feasibility study' },
   'Skisseprosjekt': { no: 'Skisseprosjekt', en: 'Schematic design' },
   'Rammesøknad': { no: 'Rammesøknad', en: 'Planning application' },
   'Detaljprosjekt': { no: 'Detaljprosjekt', en: 'Detailed design' },
   'Pågående': { no: 'Pågående', en: 'Ongoing' },
+  // Bakoverkompatibilitet for engelske nøkler
+  'Completed': { no: 'Ferdigstilt', en: 'Completed' },
+  'Built': { no: 'Bygget', en: 'Built' },
+  'Fictional': { no: 'Fiktivt', en: 'Fictional' },
 };
 
 export const tagTranslations: Record<string, { no: string; en: string }> = {

@@ -1,0 +1,91 @@
+import React from 'react';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import Layout from '@/components/Layout';
+import TjenesterContent from '@/components/TjenesterContent';
+import { SERVICE_PHASES } from '@/data/servicePhases';
+import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
+import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+
+export const revalidate = 3600;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}): Promise<Metadata> {
+  const { lang } = await params;
+  const locale = isValidLocale(lang) ? lang : 'no';
+  const isEn = locale === 'en';
+
+  return buildPageMetadata({
+    locale,
+    basePath: '/tjenester',
+    title: isEn
+      ? 'Architectural Services in Bergen & Norway — From Concept to Completion | Studio Tenev'
+      : 'Arkitekttjenester i Bergen — Fra Skisseprosjekt og Byggesøknad til Ferdigstillelse | Studio Tenev',
+    description: isEn
+      ? 'Studio Tenev provides full-scope architectural services in Bergen and across Norway: site visits, feasibility studies, 3D visualisation, concept design, planning applications, detailed design, and site supervision.'
+      : 'Studio Tenev tilbyr helhetlig arkitekturprosjektering i Bergen og hele Norge: befaring, 3D-visualisering, mulighetsstudier, skisseprosjekt, byggesøknad (ansvarlig søker), detaljprosjektering og byggeplassoppfølging.',
+  });
+}
+
+export default async function TjenesterPage({
+  params,
+}: {
+  params: Promise<{ lang: string }>;
+}) {
+  const { lang } = await params;
+  if (!isValidLocale(lang)) {
+    notFound();
+  }
+
+  const isEn = lang === 'en';
+  const pagePath = localizePath('/tjenester', lang);
+
+  // Strukturert data som matcher de 10 synlige arkitekttjenestene på siden 1-til-1 (ingen skjult FAQPage)
+  const servicesJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Service',
+        '@id': `${SITE_URL}${pagePath}#service`,
+        name: isEn
+          ? 'Architectural Design & Planning Services'
+          : 'Arkitekttjenester og byggeprosjektering i Bergen og Norge',
+        serviceType: isEn ? 'Architecture & Interior Architecture' : 'Arkitektur og interiørarkitektur',
+        provider: {
+          '@id': `${SITE_URL}/#organization`,
+        },
+        areaServed: isEn
+          ? ['Bergen', 'Vestland', 'Norway', 'Scandinavia']
+          : ['Bergen', 'Vestland', 'Norge'],
+        hasOfferCatalog: {
+          '@type': 'OfferCatalog',
+          name: isEn ? 'Architectural Design Phases (01–10)' : 'Arkitekturfaser (01–10)',
+          itemListElement: SERVICE_PHASES.map((phase) => ({
+            '@type': 'Offer',
+            itemOffered: {
+              '@type': 'Service',
+              name: isEn ? phase.titleEn : phase.title,
+              description: (isEn ? phase.descriptionEn : phase.description).split('\n\n')[0],
+            },
+          })),
+        },
+      },
+      buildBreadcrumbJsonLd(lang, [
+        { name: isEn ? 'Services' : 'Tjenester', path: pagePath },
+      ]),
+    ],
+  };
+
+  return (
+    <Layout noPadding>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(servicesJsonLd) }}
+      />
+      <TjenesterContent />
+    </Layout>
+  );
+}

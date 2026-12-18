@@ -3,7 +3,23 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
-import { AsYouType } from 'libphonenumber-js';
+
+type AsYouTypeCtor = typeof import('libphonenumber-js').AsYouType;
+let cachedAsYouType: AsYouTypeCtor | null = null;
+let loadingAsYouType: Promise<AsYouTypeCtor | null> | null = null;
+
+function ensureAsYouType(): Promise<AsYouTypeCtor | null> {
+  if (cachedAsYouType) return Promise.resolve(cachedAsYouType);
+  if (!loadingAsYouType) {
+    loadingAsYouType = import('libphonenumber-js')
+      .then((mod) => {
+        cachedAsYouType = mod.AsYouType;
+        return cachedAsYouType;
+      })
+      .catch(() => null);
+  }
+  return loadingAsYouType;
+}
 
 function formatPhoneNumber(raw: string): string {
   if (!raw) return '';
@@ -64,10 +80,14 @@ function formatPhoneNumber(raw: string): string {
     return res;
   }
 
-  // Official international formatting for any other country code
+  // Official international formatting for any other country code (lazy-loaded)
   const inputToFormat = hasPlus ? '+' + digits : digits;
-  const asYouType = new AsYouType();
-  return asYouType.input(inputToFormat);
+  if (cachedAsYouType) {
+    const asYouType = new cachedAsYouType();
+    return asYouType.input(inputToFormat);
+  }
+  void ensureAsYouType();
+  return inputToFormat;
 }
 
 interface ContactFormProps {
@@ -75,7 +95,7 @@ interface ContactFormProps {
 }
 
 export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
-  const { locale } = useLanguage();
+  const { locale, localePath } = useLanguage();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -241,6 +261,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
           email: trimmedEmail,
           phone: isPhoneEmpty ? '' : trimmedPhone,
           message: message.trim(),
+          website: botField,
         }),
       });
 
@@ -530,7 +551,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
           {isEn ? (
             <>
               By submitting, you agree to our{' '}
-              <Link href="/imprint-and-privacy-policy" prefetch={true} className="underline underline-offset-2 decoration-1 text-black hover:opacity-70 transition-opacity">
+              <Link href={localePath('/imprint-and-privacy-policy')} prefetch={true} className="underline underline-offset-2 decoration-1 text-black hover:opacity-70 transition-opacity">
                 privacy policy
               </Link>
               .
@@ -538,7 +559,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
           ) : (
             <>
               Ved å sende inn godtar du vår{' '}
-              <Link href="/imprint-and-privacy-policy" prefetch={true} className="underline underline-offset-2 decoration-1 text-black hover:opacity-70 transition-opacity">
+              <Link href={localePath('/imprint-and-privacy-policy')} prefetch={true} className="underline underline-offset-2 decoration-1 text-black hover:opacity-70 transition-opacity">
                 personvernerklæring
               </Link>
               .

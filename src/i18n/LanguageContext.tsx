@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { createContext, useContext, useCallback, useMemo, ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   translations,
   statusTranslations,
@@ -9,10 +9,12 @@ import {
   Locale,
   TranslationKeys,
 } from './translations';
+import { getHtmlLang, localizePath, switchLocalePath } from './routing';
 
 interface LanguageContextType {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  localePath: (path: string) => string;
   t: (key: TranslationKeys) => string;
   translateStatus: (status?: string | null) => string;
   translateTag: (tag: string) => string;
@@ -20,10 +22,7 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-// Kartlegger internt språkvalg til BCP 47 språkkoder for nettleserens orddelingsordbøker:
-// - Norsk: 'nb' (Norsk bokmål)
-// - Engelsk: 'en-GB' (Britisk engelsk)
-export const getHtmlLang = (loc: Locale): string => (loc === 'en' ? 'en-GB' : 'nb');
+export { getHtmlLang };
 
 export function LanguageProvider({
   children,
@@ -34,11 +33,13 @@ export function LanguageProvider({
   initialLocale?: Locale;
   customTagTranslations?: { no?: string; en?: string }[];
 }) {
-  const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const pathname = usePathname() || '/';
 
-  const mergedTagMap = React.useMemo(() => {
+  // URL-ruten ([lang]) er alltid sannhetskilden for aktivt språk (0 hydration-mismatch)
+  const locale: Locale = initialLocale;
+
+  const mergedTagMap = useMemo(() => {
     const map = new Map<string, { no: string; en: string }>();
 
     // 1. Innebygde standardoversettelser
@@ -61,89 +62,71 @@ export function LanguageProvider({
     return map;
   }, [customTagTranslations]);
 
-  useEffect(() => {
-    // 1. Sjekk om språket er eksplisitt overstyrt i URL med ?lang=
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const queryLang = params.get('lang');
-      if (queryLang === 'no' || queryLang === 'en') {
-        setLocaleState(queryLang);
-        document.cookie = `NEXT_LOCALE=${queryLang}; path=/; max-age=31536000; SameSite=Lax`;
-        document.documentElement.lang = getHtmlLang(queryLang);
-        return;
+  const setLocale = useCallback(
+    (newLocale: Locale) => {
+      if (newLocale === locale) return;
+      if (typeof document !== 'undefined') {
+        document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000; SameSite=Lax`;
+        document.documentElement.lang = getHtmlLang(newLocale);
+      }
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      const targetUrl = switchLocalePath(pathname, newLocale, search);
+      router.push(targetUrl, { scroll: false });
+    },
+    [locale, pathname, router]
+  );
+
+  const localePath = useCallback(
+    (path: string) => localizePath(path, locale),
+    [locale]
+  );
+
+  const t = useCallback(
+    (key: TranslationKeys): string => {
+      return translations[locale]?.[key] ?? translations.no?.[key] ?? key;
+    },
+    [locale]
+  );
+
+  const translateStatus = useCallback(
+    (status?: string | null): string => {
+      if (!status) return '';
+      if (locale === 'en') {
+        return statusTranslations[status]?.en || status;
+      }
+      return statusTranslations[status]?.no || status;
+    },
+    [locale]
+  );
+
+  const translateTag = useCallback(
+    (tag: string): string => {
+      if (!tag) return '';
+      const cleanTag = tag.trim();
+      const lower = cleanTag.toLowerCase();
+
+      const match = mergedTagMap.get(lower);
+      if (match) {
+        return locale === 'en' ? match.en : match.no;
       }
 
-      // 2. Sjekk lagret cookie
-      const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=([^;]+)/);
-      if (match) {
-        const val = match[1] as Locale;
-        if (val === 'no' || val === 'en') {
-          setLocaleState(val);
-          document.documentElement.lang = getHtmlLang(val);
-          return;
+      for (const val of mergedTagMap.values()) {
+        if (val.en.toLowerCase() === lower) {
+          return locale === 'en' ? val.en : val.no;
         }
       }
 
-      // 3. Fallback: Sjekk nettleserens systemspråk
-      const navLangs = navigator.languages || [navigator.language];
-      const isNorwegian = navLangs.some((l) => /^(no|nb|nn|da|sv)/i.test(l));
-      const detected: Locale = isNorwegian ? 'no' : 'en';
-
-      setLocaleState(detected);
-      document.cookie = `NEXT_LOCALE=${detected}; path=/; max-age=31536000; SameSite=Lax`;
-      document.documentElement.lang = getHtmlLang(detected);
-    }
-  }, []);
-
-  const setLocale = (newLocale: Locale) => {
-    setLocaleState(newLocale);
-    if (typeof document !== 'undefined') {
-      document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000; SameSite=Lax`;
-      document.documentElement.lang = getHtmlLang(newLocale);
-    }
-    startTransition(() => {
-      router.refresh();
-    });
-  };
-
-  const t = (key: TranslationKeys): string => {
-    return translations[locale]?.[key] ?? translations.no?.[key] ?? key;
-  };
-
-  const translateStatus = (status?: string | null): string => {
-    if (!status) return '';
-    if (locale === 'en') {
-      return statusTranslations[status]?.en || status;
-    }
-    return statusTranslations[status]?.no || status;
-  };
-
-  const translateTag = (tag: string): string => {
-    if (!tag) return '';
-    const cleanTag = tag.trim();
-    const lower = cleanTag.toLowerCase();
-
-    // 1. Direkte / case-insensitivt oppslag på norsk nøkkel
-    const match = mergedTagMap.get(lower);
-    if (match) {
-      return locale === 'en' ? match.en : match.no;
-    }
-
-    // 2. Oppslag hvis taggen er skrevet på engelsk i kilden
-    for (const val of mergedTagMap.values()) {
-      if (val.en.toLowerCase() === lower) {
-        return locale === 'en' ? val.en : val.no;
-      }
-    }
-
-    return cleanTag;
-  };
-
-  return (
-    <LanguageContext.Provider value={{ locale, setLocale, t, translateStatus, translateTag }}>
-      {children}
-    </LanguageContext.Provider>
+      return cleanTag;
+    },
+    [locale, mergedTagMap]
   );
+
+  const value = useMemo(
+    () => ({ locale, setLocale, localePath, t, translateStatus, translateTag }),
+    [locale, setLocale, localePath, t, translateStatus, translateTag]
+  );
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 export function useLanguage() {

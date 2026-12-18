@@ -27,7 +27,7 @@ interface NewsListProps {
 }
 
 export default function NewsList({ items, initialActiveId }: NewsListProps) {
-  const { locale, t, translateTag } = useLanguage();
+  const { locale, localePath, t, translateTag } = useLanguage();
   const [activeId, setActiveId] = useState<string | null>(() => {
     return initialActiveId !== undefined ? initialActiveId : (items[0]?._id ?? null);
   });
@@ -106,11 +106,9 @@ export default function NewsList({ items, initialActiveId }: NewsListProps) {
 
                 {/* Title (Kolonne 4-12 på iPad, 3-8 på stor desktop) */}
                 <div className="md:col-span-9 xl:col-span-6 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height) group-hover:opacity-70 transition-opacity">
-                  {renderTypography((locale === 'en' && item.titleEn) ? item.titleEn : item.title, locale === 'en' ? 'en-GB' : 'nb')}
-                  {item.titleEn && item.titleEn !== item.title && (
-                    <span className="sr-only" lang={locale === 'en' ? 'nb' : 'en-GB'}>
-                      {locale === 'en' ? item.title : item.titleEn}
-                    </span>
+                  {renderTypography(
+                    locale === 'en' && item.titleEn ? item.titleEn : item.title,
+                    locale === 'en' ? 'en-GB' : 'nb'
                   )}
                 </div>
               </button>
@@ -171,21 +169,16 @@ export default function NewsList({ items, initialActiveId }: NewsListProps) {
                       style={{ gap: 'var(--fm-half)' }}
                     >
                       <div className="text-measure-left">
-                        {(locale === 'en' && item.contentEn) ? item.contentEn : item.content}
-                        {item.contentEn && (
-                          <div className="sr-only" lang={locale === 'en' ? 'nb' : 'en-GB'}>
-                            {locale === 'en' ? item.content : item.contentEn}
-                          </div>
-                        )}
+                        {locale === 'en' && item.contentEn ? item.contentEn : item.content}
                       </div>
-                      
+
                       {item.link && (
                         <div>
-                          <Link 
-                            href={item.link}
+                          <Link
+                            href={item.link.startsWith('http') ? item.link : localePath(item.link)}
                             className="inline-block border-b border-black hover:opacity-70 transition-opacity"
-                            target={item.link.startsWith('http') ? "_blank" : undefined}
-                            rel={item.link.startsWith('http') ? "noopener noreferrer" : undefined}
+                            target={item.link.startsWith('http') ? '_blank' : undefined}
+                            rel={item.link.startsWith('http') ? 'noopener noreferrer' : undefined}
                           >
                             {t('readMore')}
                           </Link>

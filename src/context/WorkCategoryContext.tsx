@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, Suspense } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 
 export type WorkCategory = 'all' | 'bolig' | 'naering' | 'destinasjonsutvikling';
 
@@ -42,7 +42,6 @@ function WorkCategorySync({
 
 export function WorkCategoryProvider({ children }: { children: ReactNode }) {
   const [activeCategory, setActiveCategory] = useState<WorkCategory>('all');
-  const pathname = usePathname();
 
   const setCategory = useCallback((cat: WorkCategory) => {
     setActiveCategory(cat);

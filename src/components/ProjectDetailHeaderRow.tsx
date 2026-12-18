@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { renderTypography, formatYearRange } from '@/utils/typography';
+import { formatTeamList } from '@/utils/format';
 import { getProjectTags } from './ProjectList';
 
 export interface ProjectDetailHeaderRowProps {
@@ -29,30 +30,8 @@ export interface ProjectDetailHeaderRowProps {
   };
 }
 
-function formatTeamList(team?: string[] | string): string {
-  if (!team) return '';
-
-  const rawList = Array.isArray(team) ? team : [team];
-  const names: string[] = [];
-
-  for (const item of rawList) {
-    if (typeof item === 'string') {
-      const parts = item.split(',').map((p) => p.trim()).filter(Boolean);
-      names.push(...parts);
-    }
-  }
-
-  if (names.length === 0) return '';
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} & ${names[1]}`;
-
-  const allExceptLast = names.slice(0, -1).join(', ');
-  const last = names[names.length - 1];
-  return `${allExceptLast} & ${last}`;
-}
-
 export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderRowProps) {
-  const { locale, t, translateStatus, translateTag } = useLanguage();
+  const { locale, localePath, t, translateStatus, translateTag } = useLanguage();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const displayTitle = (locale === 'en' && project.titleEn) ? project.titleEn : project.title;
@@ -108,7 +87,7 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
                 {projectTags.map((tag, idx) => (
                   <React.Fragment key={tag}>
                     <Link
-                      href={`/work?tag=${encodeURIComponent(tag)}`}
+                      href={localePath(`/work?tag=${encodeURIComponent(tag)}`)}
                       className="hover:underline underline-offset-4 decoration-1 transition-opacity"
                     >
                       {translateTag(tag)}

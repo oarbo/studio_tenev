@@ -23,11 +23,11 @@ export default function AutocompleteStringInput(props: StringInputProps) {
   useEffect(() => {
     let isMounted = true;
     const fetchSuggestions = async () => {
-      if (!fieldName || !documentType) return;
-      
-      const query = `array::unique(*[_type == '${documentType}' && defined(${fieldName})].${fieldName})`;
+      if (!fieldName || !documentType || !/^[a-zA-Z0-9_]+$/.test(fieldName)) return;
+
+      const query = `array::unique(*[_type == $documentType && defined(${fieldName})].${fieldName})`;
       try {
-        const results = await client.fetch(query);
+        const results = await client.fetch(query, { documentType });
         if (isMounted && Array.isArray(results)) {
           setSuggestions(results.filter(Boolean));
         }
