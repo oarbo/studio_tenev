@@ -116,16 +116,18 @@ export default function FooterClient({
 
       {/* =========================================================
           TABLETVISNING (md til < xl):
-          Viser samme informasjon som mobilversjonen + språkvalg
+          Viser samme informasjon som mobilversjonen + språkvalg.
+          Back to top ligger over lenkekolonnen (som på mobil) slik at
+          lenkekolonnen flukter med venstremargen og brødteksten.
           ========================================================= */}
-      <div className="hidden md:grid xl:hidden grid-cols-12 gap-x-fm-1 gap-y-8 text-[0.875rem] leading-(--line-height)">
-        {/* Col 1: Back to top */}
-        <div className="col-start-1 col-span-3">
+      <div className="hidden md:grid xl:hidden grid-cols-12 gap-x-fm-1 gap-y-[var(--fm)] text-[0.875rem] leading-(--line-height) [&_li]:hyphens-none!">
+        {/* Rad 1: Back to top over lenkekolonnen (flukter med venstremargen) */}
+        <div className="col-start-1 col-span-12">
           <FooterBackToTop />
         </div>
 
-        {/* Col 2: Lenker */}
-        <div className="col-start-4 col-span-3">
+        {/* Rad 2, Col 1: Lenker (helt til venstremargen, samme venstrelinje som brødteksten) */}
+        <div className="col-start-1 col-span-5">
           <ul className="flex flex-col gap-0">
             <li>
               <Link href="/imprint-and-privacy-policy" prefetch={true} className="hover:opacity-70 transition-opacity">
@@ -167,8 +169,8 @@ export default function FooterClient({
           </ul>
         </div>
 
-        {/* Col 3: Kontakt & Copyright */}
-        <div className="col-start-7 col-span-3">
+        {/* Rad 2, Col 2: Kontakt & Copyright */}
+        <div className="col-start-6 col-span-4">
           <ul className="flex flex-col gap-0">
             <li>
               <a href={`mailto:${contactEmail}`} className="hover:opacity-70 transition-opacity whitespace-nowrap">
@@ -186,116 +188,124 @@ export default function FooterClient({
           </ul>
         </div>
 
-        {/* Col 4: Språkvalg (høyrejustert til høyremargen på tablet) */}
+        {/* Rad 2, Col 3: Språkvalg (høyrejustert til høyremargen på tablet) */}
         <div className="col-start-10 col-span-3 flex flex-col items-end">
           <LanguageSwitcher />
         </div>
       </div>
 
       {/* =========================================================
-          DESKTOPVISNING (>= xl): Komplett 12-kolonne grid med adresse og logo
+          DESKTOPVISNING (>= xl):
+          Back to top i venstremargen, mens øvrige kolonner følger den
+          midtstilte brødtekstkolonnen (col-start-3 col-span-8 + 42rem)
+          slik at venstrekant på Information alltid flukter med brødteksten.
           ========================================================= */}
-      <div className="hidden xl:grid grid-cols-12 gap-x-fm-1 gap-y-8 text-[1rem] leading-(--line-height)">
-        {/* Col 1 */}
-        <div className="col-start-1 col-span-3">
+      <div className="hidden xl:grid grid-cols-12 gap-x-fm-1 gap-y-8 text-[0.8125rem] leading-(--line-height)">
+        {/* Col 1: Back to top (venstremarg, matcher tekststørrelsen i resten av footeren) */}
+        <div className="col-start-1 col-span-2">
           <FooterBackToTop />
         </div>
 
-        {/* Col 2: Information */}
-        <div className="col-start-4 col-span-2">
-          <h2 className="mb-[0.7em] font-normal text-[1rem] leading-(--line-height)">{t('information')}</h2>
-          <ul className="flex flex-col gap-0">
-            <li>
-              <Link href="/imprint-and-privacy-policy" prefetch={true} className="hover:opacity-70 transition-opacity">
-                {t('privacyPolicy')}
-              </Link>
-            </li>
-            {instagram && (
-              <li>
-                <a
-                  href={instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:opacity-70 transition-opacity"
-                >
-                  Instagram
-                </a>
-              </li>
-            )}
-            <li>
-              <a
-                href="https://open.spotify.com/playlist/4DvLThK3OudzHCbdONydOL?si=241c0cf23b3b4437"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:opacity-70 transition-opacity"
-              >
-                Spotify
-              </a>
-            </li>
-            <li>
-              <a
-                href="https://no.linkedin.com/company/studio-tenev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:opacity-70 transition-opacity"
-              >
-                LinkedIn
-              </a>
-            </li>
-          </ul>
-        </div>
+        {/* Col 2–5: Midtstilt kolonne med samme bredde og venstrelinje som body-teksten (.text-measure) */}
+        <div className="col-start-3 col-span-8">
+          <div className="w-full max-w-[var(--text-width-desktop)] mx-auto grid grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(max-content,1.1fr)_auto] gap-x-4 2xl:gap-x-fm-1 gap-y-8 [&_li]:hyphens-none!">
+            {/* Information */}
+            <div className="min-w-0">
+              <h2 className="mb-[0.7em] font-normal text-[1em] leading-(--line-height)">{t('information')}</h2>
+              <ul className="flex flex-col gap-0">
+                <li>
+                  <Link href="/imprint-and-privacy-policy" prefetch={true} className="hover:opacity-70 transition-opacity">
+                    {t('privacyPolicy')}
+                  </Link>
+                </li>
+                {instagram && (
+                  <li>
+                    <a
+                      href={instagram}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:opacity-70 transition-opacity"
+                    >
+                      Instagram
+                    </a>
+                  </li>
+                )}
+                <li>
+                  <a
+                    href="https://open.spotify.com/playlist/4DvLThK3OudzHCbdONydOL?si=241c0cf23b3b4437"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:opacity-70 transition-opacity"
+                  >
+                    Spotify
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://no.linkedin.com/company/studio-tenev"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:opacity-70 transition-opacity"
+                  >
+                    LinkedIn
+                  </a>
+                </li>
+              </ul>
+            </div>
 
-        {/* Col 3: Address */}
-        <div className="col-start-6 col-span-2">
-          <h2 className="mb-[0.7em] font-normal text-[1rem] leading-(--line-height)">{t('address')}</h2>
-          <ul className="flex flex-col gap-0">
-            <li>{studioName}</li>
-            {address ? (
-              <li className="whitespace-pre-wrap">{address}</li>
-            ) : (
-              <>
-                <li>Strandgaten 86</li>
-                <li>5004 Bergen</li>
-              </>
-            )}
-          </ul>
-        </div>
+            {/* Address */}
+            <div className="min-w-0">
+              <h2 className="mb-[0.7em] font-normal text-[1em] leading-(--line-height)">{t('address')}</h2>
+              <ul className="flex flex-col gap-0">
+                <li>{studioName}</li>
+                {address ? (
+                  <li className="whitespace-pre-wrap">{address}</li>
+                ) : (
+                  <>
+                    <li>Strandgaten 86</li>
+                    <li>5004 Bergen</li>
+                  </>
+                )}
+              </ul>
+            </div>
 
-        {/* Col 4: Contact */}
-        <div className="col-start-8 col-span-2">
-          <h2 className="mb-[0.7em] font-normal text-[1rem] leading-(--line-height)">{t('contact')}</h2>
-          <ul className="flex flex-col gap-0">
-            <li className="whitespace-nowrap">
-              <a href={`mailto:${contactEmail}`} className="hover:opacity-70 transition-opacity whitespace-nowrap">
-                {contactEmail}
-              </a>
-            </li>
-            <li className="whitespace-nowrap">
-              <a href={phoneHref} className="hover:opacity-70 transition-opacity whitespace-nowrap tabular-nums">
-                {phone}
-              </a>
-            </li>
-            <li className="mt-[1.4em] whitespace-nowrap">
-              &copy; {studioName} {currentYear}
-            </li>
-          </ul>
-        </div>
+            {/* Contact */}
+            <div className="min-w-0">
+              <h2 className="mb-[0.7em] font-normal text-[1em] leading-(--line-height)">{t('contact')}</h2>
+              <ul className="flex flex-col gap-0">
+                <li className="whitespace-nowrap">
+                  <a href={`mailto:${contactEmail}`} className="hover:opacity-70 transition-opacity whitespace-nowrap">
+                    {contactEmail}
+                  </a>
+                </li>
+                <li className="whitespace-nowrap">
+                  <a href={phoneHref} className="hover:opacity-70 transition-opacity whitespace-nowrap tabular-nums">
+                    {phone}
+                  </a>
+                </li>
+                <li className="mt-[1.4em] whitespace-nowrap">
+                  &copy; {studioName} {currentYear}
+                </li>
+              </ul>
+            </div>
 
-        {/* Col 5: Language & Logo */}
-        <div className="col-start-10 col-span-3 flex flex-col items-start">
-          <div className="mb-[0.7em] select-none invisible" aria-hidden="true">
-            &nbsp;
-          </div>
-          <LanguageSwitcher />
-          <div className="mt-[calc(1.4em-20px)] ml-0">
-            <img
-              src="/nal_liggende_rgb_pos.png"
-              alt="NAL Logo"
-              width={160}
-              height={43}
-              loading="lazy"
-              className="w-[154px] max-w-none h-auto grayscale contrast-[500%] object-contain block"
-            />
+            {/* Language & Logo */}
+            <div className="flex flex-col items-start">
+              <div className="mb-[0.7em] select-none invisible" aria-hidden="true">
+                &nbsp;
+              </div>
+              <LanguageSwitcher />
+              <div className="mt-[0.55em] ml-0">
+                <img
+                  src="/nal_liggende_rgb_pos.png"
+                  alt="NAL Logo"
+                  width={160}
+                  height={43}
+                  loading="lazy"
+                  className="w-[7.2em] max-w-none h-auto grayscale contrast-[500%] object-contain block"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -324,6 +324,11 @@ export default function ProjectList({
     });
   };
 
+  const listContainerClass =
+    'col-span-2 md:col-span-12 xl:col-start-2 xl:col-span-10 2xl:col-start-3 2xl:col-span-8';
+  const listColumnsGridClass =
+    'md:grid md:grid-cols-12 xl:grid-cols-[minmax(0,2.6fr)_minmax(0,2.15fr)_minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,1.6fr)] gap-x-fm-1';
+
   return (
     <div className="w-full flex flex-col">
       <div className="w-full px-side-padding">
@@ -340,29 +345,33 @@ export default function ProjectList({
               ${selectedTags.length > 0 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}
             `}
           >
-            <div className="col-span-2 md:col-start-6 md:col-span-7 xl:col-start-5 xl:col-span-6 flex flex-wrap items-center gap-x-3.5 gap-y-1">
-              {selectedTags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  tabIndex={selectedTags.length > 0 ? 0 : -1}
-                  onClick={() => onToggleTag?.(tag)}
-                  className="inline-flex items-center gap-1 cursor-pointer hover:opacity-70 transition-opacity"
-                >
-                  <span className="underline underline-offset-4 decoration-1">{translateTag(tag)}</span>
-                  <span aria-hidden="true" className="text-[0.9em] leading-none">×</span>
-                </button>
-              ))}
+            <div className={`${listContainerClass} grid grid-cols-2 ${listColumnsGridClass}`}>
+              <div className="col-span-2 md:col-start-6 md:col-span-7 xl:col-start-2 xl:col-span-4 flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                {selectedTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    tabIndex={selectedTags.length > 0 ? 0 : -1}
+                    onClick={() => onToggleTag?.(tag)}
+                    className="inline-flex items-center gap-1 cursor-pointer hover:opacity-70 transition-opacity"
+                  >
+                    <span className="underline underline-offset-4 decoration-1">{translateTag(tag)}</span>
+                    <span aria-hidden="true" className="text-[0.9em] leading-none">×</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {/* Table Header Row */}
-          <div className="flex justify-between items-baseline md:grid md:grid-cols-12 gap-x-fm-1 text-[1.125rem] md:text-[1rem] text-black pb-1.5">
-            {renderSortHeader(t('name'), 'name', 'flex-1 md:flex-initial md:col-span-5 xl:col-start-3 xl:col-span-2')}
-            {renderSortHeader(t('type'), 'type', 'md:col-span-4 xl:col-span-2', true)}
-            {renderSortHeader(t('size'), 'size', 'md:col-span-1 xl:col-span-1', true)}
-            {renderSortHeader(t('year'), 'date', 'flex-shrink-0 md:col-span-2 xl:col-span-1')}
-            {renderSortHeader(t('status'), 'status', 'hidden xl:flex xl:col-span-2', true)}
+          <div className="grid grid-cols-2 md:grid-cols-12 gap-x-fm-1">
+            <div className={`${listContainerClass} flex justify-between items-baseline ${listColumnsGridClass} text-[1.125rem] md:text-[1rem] text-black pb-1.5`}>
+              {renderSortHeader(t('name'), 'name', 'flex-1 min-w-0 md:flex-initial md:col-span-5 xl:col-span-1 xl:flex')}
+              {renderSortHeader(t('type'), 'type', 'md:col-span-4 xl:col-span-1', true)}
+              {renderSortHeader(t('size'), 'size', 'md:col-span-1 xl:col-span-1', true)}
+              {renderSortHeader(t('year'), 'date', 'flex-shrink-0 md:col-span-2 xl:col-span-1 xl:flex')}
+              {renderSortHeader(t('status'), 'status', 'hidden xl:flex xl:col-span-1', true)}
+            </div>
           </div>
         </div>
 
@@ -385,8 +394,8 @@ export default function ProjectList({
               className="w-full block text-[1.125rem] md:text-[1rem] text-black scroll-mt-32"
             >
               <div className="grid grid-cols-2 md:grid-cols-12 gap-x-fm-1">
-                {/* Continuous Line (Full bredde på iPad, kolonne 3-10 på stor desktop) */}
-                <div className="col-span-2 md:col-span-12 xl:col-start-3 xl:col-span-8 border-t border-black" />
+                {/* Continuous Line (Full bredde på iPad, 10 kolonner på mellomstor desktop, 8 kolonner på stor desktop) */}
+                <div className={`${listContainerClass} border-t border-black`} />
 
                 {/* Row Container */}
                 {isExpandable ? (
@@ -397,20 +406,20 @@ export default function ProjectList({
                         toggleItem(item._id);
                       }
                     }}
-                    className="col-span-2 md:col-span-12 xl:col-start-3 xl:col-span-8 flex justify-between items-baseline md:grid md:grid-cols-12 xl:grid-cols-8 gap-x-fm-1 pt-1.5 pb-[calc(0.5*var(--fm))] text-left cursor-pointer group"
+                    className={`${listContainerClass} flex justify-between items-baseline ${listColumnsGridClass} pt-1.5 pb-[calc(0.5*var(--fm))] text-left cursor-pointer group`}
                   >
                     {/* Name: fungerer som tastaturnavigerbar ekspander-knapp */}
                     <button
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() => toggleItem(item._id)}
-                      className="flex-1 min-w-0 pr-4 whitespace-nowrap truncate md:whitespace-normal md:overflow-visible md:col-span-5 xl:col-span-2 md:pr-0 font-normal text-left group-hover:opacity-70 transition-opacity bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
+                      className="flex-1 min-w-0 pr-4 max-md:whitespace-nowrap max-md:truncate md:col-span-5 xl:col-span-1 md:pr-0 font-normal text-left group-hover:opacity-70 transition-opacity bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
                     >
                       {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                     </button>
 
                     {/* Type (hidden on mobile; each tag is individually clickable) */}
-                    <div className="hidden md:block md:col-span-4 xl:col-span-2">
+                    <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0">
                       {renderTagList(projectTags)}
                     </div>
 
@@ -425,21 +434,21 @@ export default function ProjectList({
                     </div>
 
                     {/* Status (hidden on mobile and tablet, shown on xl desktop) */}
-                    <div className="hidden xl:block xl:col-span-2 group-hover:opacity-70 transition-opacity">
+                    <div className="hidden xl:block xl:col-span-1 min-w-0 group-hover:opacity-70 transition-opacity">
                       {displayStatus}
                     </div>
                   </div>
                 ) : (
                   <div
-                    className="col-span-2 md:col-span-12 xl:col-start-3 xl:col-span-8 flex justify-between items-baseline md:grid md:grid-cols-12 xl:grid-cols-8 gap-x-fm-1 pt-1.5 pb-[calc(0.5*var(--fm))] text-left cursor-default"
+                    className={`${listContainerClass} flex justify-between items-baseline ${listColumnsGridClass} pt-1.5 pb-[calc(0.5*var(--fm))] text-left cursor-default`}
                   >
                     {/* Name */}
-                    <div className="flex-1 min-w-0 pr-4 whitespace-nowrap truncate md:whitespace-normal md:overflow-visible md:col-span-5 xl:col-span-2 md:pr-0 font-normal">
+                    <div className="flex-1 min-w-0 pr-4 max-md:whitespace-nowrap max-md:truncate md:col-span-5 xl:col-span-1 md:pr-0 font-normal">
                       {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                     </div>
 
                     {/* Type (hidden on mobile; each tag is individually clickable) */}
-                    <div className="hidden md:block md:col-span-4 xl:col-span-2">
+                    <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0">
                       {renderTagList(projectTags)}
                     </div>
 
@@ -454,7 +463,7 @@ export default function ProjectList({
                     </div>
 
                     {/* Status (hidden on mobile and tablet, shown on xl desktop) */}
-                    <div className="hidden xl:block xl:col-span-2">
+                    <div className="hidden xl:block xl:col-span-1 min-w-0">
                       {displayStatus}
                     </div>
                   </div>
@@ -462,10 +471,10 @@ export default function ProjectList({
 
                 {/* Expanded Content (snappy & instantaneous) */}
                 {isExpandable && isExpanded && (
-                  <div className="col-span-2 md:col-span-12 xl:col-start-3 xl:col-span-8">
-                    <div className="grid grid-cols-1 md:grid-cols-12 xl:grid-cols-8 gap-x-fm-1 pb-8 md:pb-10">
+                  <div className={listContainerClass}>
+                    <div className={`grid grid-cols-1 ${listColumnsGridClass} pb-8 md:pb-10`}>
                       {/* Left Column: Thumbnail Image if available */}
-                      <div className="md:col-span-3 xl:col-span-2 mb-6 md:mb-0 md:pr-4 md:pt-[0.28em]">
+                      <div className="md:col-span-3 xl:col-span-1 mb-6 md:mb-0 md:pr-4 md:pt-[0.28em]">
                         {item.coverImage ? (
                           <div
                             className="relative w-full overflow-hidden bg-gray-50"
@@ -486,7 +495,7 @@ export default function ProjectList({
 
                       {/* Right Column: Description & Link */}
                       <div
-                        className="md:col-span-9 xl:col-span-6 flex flex-col items-start"
+                        className="md:col-span-9 xl:col-span-4 flex flex-col items-start"
                         style={{ gap: 'var(--fm-half)' }}
                       >
                         {(displaySummary || item.body) && (
@@ -525,7 +534,7 @@ export default function ProjectList({
 
         {items.length === 0 && (
           <div className="grid grid-cols-2 md:grid-cols-12 gap-x-fm-1 pt-8 text-black/60 text-[1.125rem] md:text-[1rem]">
-            <div className="col-span-2 md:col-span-12 xl:col-start-3 xl:col-span-8">
+            <div className={listContainerClass}>
               {t('noProjectsFound')}
             </div>
           </div>

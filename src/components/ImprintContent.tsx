@@ -109,9 +109,6 @@ export default function ImprintContent({
                       This website does not use third-party tracking, advertising cookies, or behavioural profiling.
                     </p>
                   </div>
-                  <p className="mt-[1.5em] text-[calc(1rem-3px)] leading-(--line-height) text-black">
-                    Updated October 2026
-                  </p>
                 </div>
               ) : (
                 <div className="flex flex-col leading-(--line-height)">
@@ -133,9 +130,6 @@ export default function ImprintContent({
                       Nettsiden benytter ingen tredjeparts sporings-, markedsførings- eller analysekapsler.
                     </p>
                   </div>
-                  <p className="mt-[1.5em] text-[calc(1rem-3px)] leading-(--line-height) text-black">
-                    Sist oppdatert: oktober 2026
-                  </p>
                 </div>
               )}
             </div>

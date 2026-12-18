@@ -426,7 +426,7 @@ export default function Header({
                 transitionDuration: '150ms',
                 transitionTimingFunction: 'ease-out',
               }}
-              className={`whitespace-nowrap leading-tight text-[1.33rem] font-normal uppercase ${textColorClass} ${
+              className={`whitespace-nowrap leading-tight text-[1.33rem] font-normal uppercase tracking-[0.25em] ${textColorClass} ${
                 isMobileMenuOpen ? 'opacity-0 pointer-events-none md:opacity-100 md:pointer-events-auto' : 'opacity-100'
               }`}
             >

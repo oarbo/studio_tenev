@@ -75,17 +75,24 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
   }
 
   // ----------------------------------------------------
-  // MOBILVISNING (< 768px):
-  // 1. Default rader: Navn, Sted, Type, Størrelse, År, Status
+  // STANDARDMETADATARADER (deles mellom mobil og tablet/desktop):
+  // Navn, Sted, Type, Størrelse, År, Status (tomme felter skjules)
   // ----------------------------------------------------
-  const defaultMobileRows: { label: string; valueNode: React.ReactNode }[] = [
+  const defaultRows: {
+    key: 'name' | 'location' | 'type' | 'size' | 'year' | 'status';
+    label: string;
+    valueNode: React.ReactNode;
+    nowrapValue?: boolean;
+  }[] = [
     {
+      key: 'name',
       label: t('name'),
       valueNode: renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb'),
     },
     ...(locationStr
       ? [
           {
+            key: 'location' as const,
             label: t('location'),
             valueNode: locationStr,
           },
@@ -94,6 +101,7 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
     ...(projectTags.length > 0
       ? [
           {
+            key: 'type' as const,
             label: t('type'),
             valueNode: (
               <>
@@ -116,24 +124,29 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
     ...(sizeStr
       ? [
           {
+            key: 'size' as const,
             label: t('size'),
             valueNode: <span className="tabular-nums">{sizeStr}</span>,
+            nowrapValue: true,
           },
         ]
       : []),
     ...(dateStr
       ? [
           {
+            key: 'year' as const,
             label: t('year'),
             valueNode: <span className="tabular-nums">{dateStr}</span>,
+            nowrapValue: true,
           },
         ]
       : []),
-    ...(displayStatus
+    ...(displayStatus?.trim()
       ? [
           {
+            key: 'status' as const,
             label: t('status'),
-            valueNode: displayStatus,
+            valueNode: displayStatus.trim(),
           },
         ]
       : []),
@@ -200,8 +213,8 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
           ---------------------------------------------------- */}
       <div className="flex md:hidden flex-col w-full font-normal">
         {/* Standardrader */}
-        {defaultMobileRows.map((row, idx) => (
-          <div key={row.label} className="w-full">
+        {defaultRows.map((row, idx) => (
+          <div key={row.key} className="w-full">
             <div className="w-full border-t border-black" />
             <div className="w-full flex justify-between items-baseline gap-4 py-1.5 text-left text-black">
               <span className="flex-shrink-0 text-left text-black font-normal">
@@ -212,7 +225,7 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
               </span>
             </div>
             {/* Avsluttende linje under siste standardrad */}
-            {idx === defaultMobileRows.length - 1 && (
+            {idx === defaultRows.length - 1 && (
               <div className="w-full border-t border-black" />
             )}
           </div>
@@ -281,63 +294,45 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
 
       {/* ----------------------------------------------------
           TABLET OG DESKTOP (≥ 768px):
-          Tabellstruktur med alle default tags:
+          Semantisk tabell med kun utfylte kolonner:
           Navn, Sted, Type, Størrelse, År, Status.
-          Dedikert 6-kolonners rutenett der Navn får mest plass,
-          og alle inputs holdes på 1 linje uten kollisjon.
+          Alt er venstrejustert, og overskrift + verdi deler
+          alltid nøyaktig samme kolonnebredder.
           ---------------------------------------------------- */}
       <div className="hidden md:block w-full">
         <div className="grid grid-cols-12 gap-x-fm-1">
           <div className="col-span-12 xl:col-start-3 xl:col-span-8">
-            {/* Table Header Row */}
-            <div className="grid grid-cols-[minmax(0,2.5fr)_minmax(max-content,1fr)_minmax(max-content,1.4fr)_minmax(max-content,1fr)_minmax(max-content,1fr)_minmax(max-content,1.4fr)] gap-x-4 lg:gap-x-fm-1 pb-1.5 font-normal text-left items-baseline">
-              <div className="text-left whitespace-nowrap">{t('name')}</div>
-              <div className="text-left whitespace-nowrap">{t('location')}</div>
-              <div className="text-left whitespace-nowrap">{t('type')}</div>
-              <div className="text-left whitespace-nowrap">{t('size')}</div>
-              <div className="text-left whitespace-nowrap">{t('year')}</div>
-              <div className="text-left whitespace-nowrap">{t('status')}</div>
-            </div>
-
-            {/* Skillelinje */}
-            <div className="w-full border-t border-black" />
-
-            {/* Prosjektets rad */}
-            <div className="grid grid-cols-[minmax(0,2.5fr)_minmax(max-content,1fr)_minmax(max-content,1.4fr)_minmax(max-content,1fr)_minmax(max-content,1fr)_minmax(max-content,1.4fr)] gap-x-4 lg:gap-x-fm-1 pt-1.5 pb-[calc(0.5*var(--fm))] text-left items-baseline font-normal">
-              <div className="whitespace-nowrap truncate pr-2">
-                {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
-              </div>
-
-              <div className="whitespace-nowrap">
-                {locationStr || ''}
-              </div>
-
-              <div className="whitespace-nowrap">
-                {projectTags.map((tag, idx) => (
-                  <React.Fragment key={tag}>
-                    <Link
-                      href={`/work?tag=${encodeURIComponent(tag)}`}
-                      className="hover:underline underline-offset-4 decoration-1 transition-opacity"
+            <table className="w-full border-collapse table-auto text-left font-normal">
+              <thead>
+                <tr>
+                  {defaultRows.map((col, idx) => (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      className={`pb-1.5 border-b border-black font-normal text-left whitespace-nowrap align-bottom ${
+                        idx < defaultRows.length - 1 ? 'pr-3 lg:pr-4 xl:pr-3 2xl:pr-5' : 'pr-0'
+                      }`}
                     >
-                      {translateTag(tag)}
-                    </Link>
-                    {idx < projectTags.length - 1 ? ', ' : ''}
-                  </React.Fragment>
-                ))}
-              </div>
-
-              <div className="whitespace-nowrap tabular-nums">
-                {sizeStr}
-              </div>
-
-              <div className="whitespace-nowrap tabular-nums text-left">
-                {dateStr || ''}
-              </div>
-
-              <div className="whitespace-nowrap">
-                {displayStatus}
-              </div>
-            </div>
+                      {col.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  {defaultRows.map((col, idx) => (
+                    <td
+                      key={col.key}
+                      className={`pt-1.5 pb-[calc(0.5*var(--fm))] font-normal text-left align-top ${
+                        col.nowrapValue ? 'whitespace-nowrap' : ''
+                      } ${idx < defaultRows.length - 1 ? 'pr-3 lg:pr-4 xl:pr-3 2xl:pr-5' : 'pr-0'}`}
+                    >
+                      {col.valueNode}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>
