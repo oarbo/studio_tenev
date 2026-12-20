@@ -101,18 +101,13 @@ export default function FooterClient({
       <div className="md:hidden grid grid-cols-2 gap-x-4 text-[calc(0.8125rem+1px)] sm:text-[calc(0.875rem+1px)] leading-(--line-height)">
         {/* Kolonne 1 */}
         <div className="flex flex-col">
-          <div>
-            <FooterBackToTop />
-          </div>
-          <div className="h-[var(--fm)]" aria-hidden="true" />
           {renderInfoLinks()}
         </div>
 
-        {/* Kolonne 2: Starter på linje 3 (flukter med Imprint & Privacy policy) */}
+        {/* Kolonne 2: Flukter med Kolofon og personvern */}
         <div className="flex flex-col">
-          <div className="h-[var(--fm-2)]" aria-hidden="true" />
           {renderContactInfo(false)}
-          <div className="h-[var(--fm-2)]" aria-hidden="true" />
+          <div className="h-[var(--fm)]" aria-hidden="true" />
           <div className="whitespace-nowrap">
             &copy; {studioName} {currentYear}
           </div>

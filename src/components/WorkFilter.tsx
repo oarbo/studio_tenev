@@ -16,8 +16,8 @@ interface WorkFilterProps {
 export default function WorkFilter({ items, initialTag }: WorkFilterProps) {
   const { locale } = useLanguage();
   const { activeCategory } = useWorkCategory();
-  const [sortBy, setSortBy] = useState<SortOption>('date');
-  const [sortDir, setSortDir] = useState<SortDirection>('desc'); // 'desc' default for date (nyeste øverst)
+  const [sortBy, setSortBy] = useState<SortOption | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
   const [selectedTags, setSelectedTags] = useState<string[]>(() =>
     initialTag ? [initialTag] : []
   );
@@ -88,38 +88,40 @@ export default function WorkFilter({ items, initialTag }: WorkFilterProps) {
           );
         });
 
-  // Sorting logic with natural alphanumeric comparison (0-9, A-Å) and numeric size sorting
-  const sortedItems = [...filteredItems].sort((a, b) => {
-    let result = 0;
+  // Behold eksakt rekkefølge fra Sanity (projectOrder) inntil brukeren aktivt sorterer en kolonne
+  const sortedItems = sortBy === null
+    ? filteredItems
+    : [...filteredItems].sort((a, b) => {
+        let result = 0;
 
-    if (sortBy === 'date') {
-      const yearA = a.completionYear || a.startYear || (typeof a.buildYear === 'number' ? a.buildYear : 0);
-      const yearB = b.completionYear || b.startYear || (typeof b.buildYear === 'number' ? b.buildYear : 0);
-      result = yearA - yearB;
-    } else if (sortBy === 'size') {
-      const sizeA = a.size?.value ?? -1;
-      const sizeB = b.size?.value ?? -1;
-      result = sizeA - sizeB;
-    } else {
-      let strA = '';
-      let strB = '';
+        if (sortBy === 'date') {
+          const yearA = a.completionYear || a.startYear || (typeof a.buildYear === 'number' ? a.buildYear : 0);
+          const yearB = b.completionYear || b.startYear || (typeof b.buildYear === 'number' ? b.buildYear : 0);
+          result = yearA - yearB;
+        } else if (sortBy === 'size') {
+          const sizeA = a.size?.value ?? -1;
+          const sizeB = b.size?.value ?? -1;
+          result = sizeA - sizeB;
+        } else {
+          let strA = '';
+          let strB = '';
 
-      if (sortBy === 'name') {
-        strA = (locale === 'en' && a.titleEn) ? a.titleEn : (a.title || '');
-        strB = (locale === 'en' && b.titleEn) ? b.titleEn : (b.title || '');
-      } else if (sortBy === 'type' || sortBy === 'use') {
-        strA = getProjectTags(a).join(', ');
-        strB = getProjectTags(b).join(', ');
-      } else if (sortBy === 'status') {
-        strA = a.status || '';
-        strB = b.status || '';
-      }
+          if (sortBy === 'name') {
+            strA = (locale === 'en' && a.titleEn) ? a.titleEn : (a.title || '');
+            strB = (locale === 'en' && b.titleEn) ? b.titleEn : (b.title || '');
+          } else if (sortBy === 'type' || sortBy === 'use') {
+            strA = getProjectTags(a).join(', ');
+            strB = getProjectTags(b).join(', ');
+          } else if (sortBy === 'status') {
+            strA = a.status || '';
+            strB = b.status || '';
+          }
 
-      result = strA.localeCompare(strB, 'no', { numeric: true, sensitivity: 'base' });
-    }
+          result = strA.localeCompare(strB, 'no', { numeric: true, sensitivity: 'base' });
+        }
 
-    return sortDir === 'asc' ? result : -result;
-  });
+        return sortDir === 'asc' ? result : -result;
+      });
 
   return (
     <div className="w-full flex flex-col pt-0">

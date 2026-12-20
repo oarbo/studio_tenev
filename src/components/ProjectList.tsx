@@ -47,7 +47,7 @@ export interface ProjectListItem {
 
 export interface ProjectListProps {
   items: ProjectListItem[];
-  sortBy?: string;
+  sortBy?: string | null;
   sortDir?: 'asc' | 'desc';
   onSort?: (option: string) => void;
   selectedTags?: string[];

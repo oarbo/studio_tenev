@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import type { StructureResolver } from 'sanity/structure';
+import OrderableProjectList from './components/OrderableProjectList';
 
 // Tannhjulikon for Site Settings (standard 1em SVG som matcher Sanity UI)
 const SettingsGearIcon = () =>
@@ -64,9 +65,14 @@ export const structure: StructureResolver = (S) =>
         .title('Work')
         .schemaType('project')
         .child(
-          S.documentTypeList('project')
-            .title('Work')
-            .filter('_type == "project" && trashed != true')
+          S.component(OrderableProjectList)
+            .id('project-orderable-list')
+            .title('')
+            .child((documentId) =>
+              S.document()
+                .schemaType('project')
+                .documentId(documentId)
+            )
         ),
       S.listItem()
         .id('studio')
@@ -83,7 +89,7 @@ export const structure: StructureResolver = (S) =>
         ),
       ...S.documentTypeListItems().filter(
         (listItem) =>
-          !['siteSettings', 'landingPage', 'project', 'studio', 'news'].includes(
+          !['siteSettings', 'landingPage', 'project', 'projectOrder', 'studio', 'news'].includes(
             listItem.getId() as string
           )
       ),

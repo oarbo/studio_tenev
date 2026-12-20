@@ -35,6 +35,7 @@ interface MetadataRow {
   label: string;
   valueNode: React.ReactNode;
   hideOnDesktop?: boolean;
+  hideOnMobile?: boolean;
 }
 
 export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderRowProps) {
@@ -50,6 +51,14 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
   const projectTags = getProjectTags({ type: project.type, use: project.use });
   const teamFormatted = formatTeamList(project.team);
   const locationStr = formatProjectLocation(project.location, project.country, locale);
+  const locationParts = locationStr
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const mobileLocationStr =
+    locationParts.length >= 3
+      ? `${locationParts[0]}, ${locationParts[locationParts.length - 1]}`
+      : locationStr;
   const clientStr = project.client?.trim() || '';
   const contractorStr = project.contractor?.trim() || '';
   const photographerStr = project.photographer?.trim() || '';
@@ -77,7 +86,15 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
           {
             key: 'location',
             label: t('location'),
-            valueNode: renderTypography(locationStr, lang),
+            valueNode:
+              mobileLocationStr !== locationStr ? (
+                <>
+                  <span className="md:hidden">{renderTypography(mobileLocationStr, lang)}</span>
+                  <span className="hidden md:inline">{renderTypography(locationStr, lang)}</span>
+                </>
+              ) : (
+                renderTypography(locationStr, lang)
+              ),
           },
         ]
       : []),
@@ -99,6 +116,7 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
             key: 'team',
             label: t('team'),
             valueNode: renderTypography(teamFormatted, lang),
+            hideOnMobile: true,
           },
         ]
       : []),
@@ -188,7 +206,9 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
                 return (
                   <div
                     key={row.key}
-                    className={`${borderClass} pt-[0.32rem] pb-[calc(0.28rem+4px)] md:pt-[0.24rem] md:pb-[calc(0.18rem+4px)] flex justify-between items-baseline gap-4 md:grid md:grid-cols-4 md:gap-x-fm-1 md:items-baseline ${
+                    className={`${borderClass} pt-[0.32rem] pb-[calc(0.28rem+4px)] md:pt-[0.24rem] md:pb-[calc(0.18rem+4px)] ${
+                      row.hideOnMobile ? 'hidden md:grid' : 'flex md:grid'
+                    } justify-between items-baseline gap-4 md:grid-cols-4 md:gap-x-fm-1 md:items-baseline ${
                       row.hideOnDesktop ? 'xl:hidden' : ''
                     }`}
                   >

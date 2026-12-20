@@ -32,6 +32,7 @@ const MARQUEE_BASE_SPEED_PX_PER_SEC = 48;
 const MARQUEE_MAX_SPEED_PX_PER_SEC = 85;
 const MARQUEE_HOVER_DELAY_MS = 180;
 const MARQUEE_RETURN_MS = 420;
+const LONG_PRESS_DELAY_MS = 220;
 
 function MarqueeTitle({
   children,
@@ -180,8 +181,68 @@ export default function NewsList({
     return initialActiveId !== undefined ? initialActiveId : (items[0]?._id ?? null);
   });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressActiveRef = useRef(false);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const isProjectVariant = variant === 'project';
+
+  const clearLongPressTimer = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearLongPressTimer();
+    };
+  }, [clearLongPressTimer]);
+
+  const handleTouchPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>, id: string) => {
+      if (e.pointerType !== 'touch') return;
+      clearLongPressTimer();
+      longPressActiveRef.current = false;
+      pressStartRef.current = { x: e.clientX, y: e.clientY };
+
+      longPressTimerRef.current = setTimeout(() => {
+        longPressTimerRef.current = null;
+        longPressActiveRef.current = true;
+        setHoveredId(id);
+      }, LONG_PRESS_DELAY_MS);
+    },
+    [clearLongPressTimer]
+  );
+
+  const handleTouchPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>, id: string) => {
+      if (e.pointerType !== 'touch' || !pressStartRef.current) return;
+      const dx = Math.abs(e.clientX - pressStartRef.current.x);
+      const dy = Math.abs(e.clientY - pressStartRef.current.y);
+      if (dx > 10 || dy > 10) {
+        clearLongPressTimer();
+        if (longPressActiveRef.current) {
+          longPressActiveRef.current = false;
+          setHoveredId((prev) => (prev === id ? null : prev));
+        }
+      }
+    },
+    [clearLongPressTimer]
+  );
+
+  const handleTouchPointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>, id: string) => {
+      if (e.pointerType !== 'touch') return;
+      clearLongPressTimer();
+      pressStartRef.current = null;
+      if (longPressActiveRef.current) {
+        setHoveredId((prev) => (prev === id ? null : prev));
+      }
+    },
+    [clearLongPressTimer]
+  );
 
   useEffect(() => {
     const handleHash = () => {
@@ -218,6 +279,14 @@ export default function NewsList({
     });
   };
 
+  const handleButtonClick = (id: string) => {
+    if (longPressActiveRef.current) {
+      longPressActiveRef.current = false;
+      return;
+    }
+    toggleItem(id);
+  };
+
   if (isProjectVariant) {
     return (
       <div className="w-full grid grid-cols-1 md:grid-cols-12 gap-x-fm-1">
@@ -242,7 +311,14 @@ export default function NewsList({
                 >
                   <button
                     type="button"
-                    onClick={() => toggleItem(item._id)}
+                    onClick={() => handleButtonClick(item._id)}
+                    onPointerDown={(e) => handleTouchPointerDown(e, item._id)}
+                    onPointerMove={(e) => handleTouchPointerMove(e, item._id)}
+                    onPointerUp={(e) => handleTouchPointerEnd(e, item._id)}
+                    onPointerCancel={(e) => handleTouchPointerEnd(e, item._id)}
+                    onContextMenu={(e) => {
+                      if (longPressActiveRef.current) e.preventDefault();
+                    }}
                     onMouseEnter={() => setHoveredId(item._id)}
                     onMouseLeave={() =>
                       setHoveredId((prev) => (prev === item._id ? null : prev))
@@ -252,10 +328,22 @@ export default function NewsList({
                       setHoveredId((prev) => (prev === item._id ? null : prev))
                     }
                     aria-expanded={isActive}
-                    className="w-full grid grid-cols-1 md:grid-cols-4 gap-x-fm-1 text-left items-baseline pt-1.5 pb-[calc(1*var(--fm))] md:pb-[calc(0.5*var(--fm))] cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
+                    className="w-full grid grid-cols-1 md:grid-cols-4 gap-x-fm-1 text-left items-baseline pt-1.5 pb-[calc(1*var(--fm))] md:pb-[calc(0.5*var(--fm))] cursor-pointer select-none md:select-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
                   >
-                    <div className="md:col-span-1 min-w-0 text-black text-[calc(1rem-3px)] md:text-[1rem] mb-[1px] md:mb-0 tabular-nums whitespace-nowrap">
-                      {item.date}
+                    <div className="news-date-col flex justify-between md:justify-start items-baseline md:col-span-1 min-w-0 text-black text-[calc(1rem-3px)] md:text-[1rem] mb-[1px] md:mb-0">
+                      <span className="tabular-nums shrink-0">{item.date}</span>
+                      {item.tag && (
+                        <>
+                          {/* Mobil: Høyrejustert på samme linje som dato */}
+                          <span className="md:hidden whitespace-nowrap text-right ml-auto">
+                            {translateTag(item.tag)}
+                          </span>
+                          {/* Desktop: Etter dato med ml-[2em], skjules automatisk hvis datokolonnen er for smal for å forhindre kollisjon */}
+                          <span className="news-desktop-tag hidden md:inline-block ml-[2em] text-[calc(1rem-3px)] whitespace-nowrap">
+                            {translateTag(item.tag)}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <div className="md:col-span-3 min-w-0 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height)">

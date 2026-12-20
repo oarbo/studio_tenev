@@ -8,6 +8,8 @@ import ProjectMediaCarousel, { ProjectMediaSlide } from '@/components/ProjectMed
 import NewsList, { ExpandingListItem } from '@/components/NewsList';
 import ProjectDetailHeaderRow from '@/components/ProjectDetailHeaderRow';
 import MoreProjectsSection from '@/components/MoreProjectsSection';
+import Footer from '@/components/Footer';
+import ProjectMobileColumns from '@/components/ProjectMobileColumns';
 import { ProjectLocalizedTextBlock, ProjectLocalizedCaption } from '@/components/ProjectLocalizedText';
 import {
   noCdnClient,
@@ -212,6 +214,13 @@ interface ProjectData {
   coverImageAspectRatio?: number;
   coverImageHotspot?: SanityHotspot;
   coverImageAlt?: string;
+  mobileCoverImage?: {
+    url: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  };
   carouselMedia?: CarouselMediaItem[];
   gallery?: GalleryItem[];
   body?: PortableTextBlock[];
@@ -854,24 +863,340 @@ export default async function ProjectDetailPage({
     ],
   };
 
+  // =========================================================
+  // MOBIL 3-KOLONNERS VISNING (påvirker IKKE desktop >= md)
+  // =========================================================
+  const renderMobileSlide = (
+    slide: ProjectMediaSlide,
+    idx: number,
+    total: number,
+    isPriority = false,
+    mode: 'hero' | 'carousel' | 'col3' = 'carousel'
+  ) => {
+    const ar = slide.aspectRatio || 1.4;
+    const altText = slide.alt || displayTitle;
+    const hasCaption = Boolean(slide.caption || slide.captionEn);
+    const showPagination =
+      mode === 'hero'
+        ? false
+        : mode === 'col3'
+        ? !hasCaption && total > 1
+        : total > 1;
+    const showCaption = mode === 'hero' ? false : hasCaption;
+
+    return (
+      <figure
+        key={slide._key || slide.videoUrl || slide.url || idx}
+        className={`w-full px-side-padding m-0 flex flex-col ${mode === 'hero' ? 'mb-10' : ''}`}
+      >
+        <div
+          className="relative w-full bg-white"
+          style={{ aspectRatio: ar }}
+        >
+          {slide.type === 'video' && slide.videoUrl ? (
+            <video
+              src={slide.videoUrl}
+              poster={slide.posterUrl}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="w-full h-full object-contain block"
+            />
+          ) : slide.url ? (
+            <SanityImage
+              src={slide.url}
+              alt={altText}
+              fill
+              className="object-contain"
+              sizes="100vw"
+              priority={isPriority}
+              lqip={slide.lqip}
+              hotspot={slide.hotspot}
+            />
+          ) : null}
+        </div>
+        {(showPagination || showCaption) && (
+          <div className="w-full pt-3 pb-1 flex flex-col items-center gap-1 text-center">
+            {showPagination && (
+              <span className="text-[calc(0.8125rem+1px)] sm:text-[calc(0.875rem+1px)] font-normal leading-(--line-height) tabular-nums text-black">
+                {idx + 1}/{total}
+              </span>
+            )}
+            {showCaption && (
+              <div className="w-full text-center">
+                <ProjectLocalizedCaption
+                  caption={slide.caption}
+                  captionEn={slide.captionEn}
+                  className="text-[calc(0.8125rem+1px)] sm:text-[calc(0.875rem+1px)] font-normal text-center leading-(--line-height)"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </figure>
+    );
+  };
+
+  // Del opp contentBlocks for mobil: tekst + nyheter → Kolonne 2, alle øvrige bilder/tegninger fra sidebyggeren → Kolonne 3
+  const mobileTextBlocks: ContentBlock[] = [];
+  const mobileNewsItems: ExpandingListItem[] = [];
+  const mobileCol3Slides: ProjectMediaSlide[] = [];
+
+  for (const b of activeBlocks) {
+    if (b._type === 'textBlock' && (b.text || b.title || b.textEn || b.titleEn)) {
+      mobileTextBlocks.push(b);
+    } else if (b._type === 'newsBlock') {
+      const explicitItems = buildNewsListItems(b.newsItems);
+      mobileNewsItems.push(...(explicitItems.length > 0 ? explicitItems : relatedNewsItems));
+    } else if (b._type === 'imageBlock' && b.image) {
+      mobileCol3Slides.push({
+        _key: b._key,
+        url: b.image,
+        type: 'image',
+        alt: b.imageAlt || (isEn ? b.captionEn || b.caption : b.caption) || displayTitle,
+        caption: b.caption,
+        captionEn: b.captionEn,
+        aspectRatio: b.imageAspectRatio || 1.33,
+        lqip: b.imageLqip,
+        hotspot: b.imageHotspot,
+      });
+    } else if (b._type === 'videoBlock' && b.videoUrl) {
+      mobileCol3Slides.push({
+        _key: b._key,
+        videoUrl: b.videoUrl,
+        type: 'video',
+        alt: (isEn ? b.captionEn || b.caption : b.caption) || displayTitle,
+        caption: b.caption,
+        captionEn: b.captionEn,
+        aspectRatio: 16 / 9,
+      });
+    } else if (b._type === 'columnsBlock' && b.columns && b.columns.length > 0) {
+      for (const col of b.columns) {
+        if (col._type === 'columnImage' && col.image) {
+          mobileCol3Slides.push({
+            _key: col._key,
+            url: col.image,
+            type: 'image',
+            alt: col.imageAlt || (isEn ? col.captionEn || col.caption : col.caption) || displayTitle,
+            caption: col.caption,
+            captionEn: col.captionEn,
+            aspectRatio:
+              col.imageAspectRatio ||
+              (col.aspectRatio === 'square'
+                ? 1
+                : col.aspectRatio === 'portrait'
+                ? 0.75
+                : 1.33),
+            lqip: col.imageLqip,
+            hotspot: col.imageHotspot,
+          });
+        } else if (col._type === 'columnVideo' && col.videoUrl) {
+          mobileCol3Slides.push({
+            _key: col._key,
+            videoUrl: col.videoUrl,
+            type: 'video',
+            alt: (isEn ? col.captionEn || col.caption : col.caption) || displayTitle,
+            caption: col.caption,
+            captionEn: col.captionEn,
+            aspectRatio: 16 / 9,
+          });
+        }
+      }
+    } else if (b._type === 'carouselBlock' && b.items && b.items.length > 0) {
+      const blockTitle = isEn && b.titleEn ? b.titleEn : b.title;
+      for (const item of b.items) {
+        mobileCol3Slides.push({
+          _key: item._key || item.url || item.videoUrl,
+          url: item.url,
+          videoUrl: item.videoUrl,
+          posterUrl: item.posterUrl,
+          type: item.type,
+          alt: item.alt || blockTitle || displayTitle,
+          caption: item.caption,
+          captionEn: item.captionEn,
+          aspectRatio: item.aspectRatio || 1.4,
+          lqip: item.lqip,
+          hotspot: item.hotspot,
+          size: item.size,
+        });
+      }
+    } else if (b._type === 'slideshowBlock' && b.images && b.images.length > 0) {
+      for (const img of b.images) {
+        mobileCol3Slides.push({
+          _key: img.url,
+          url: img.url,
+          type: 'image',
+          alt: img.alt || b.title || displayTitle,
+          caption: img.caption,
+          aspectRatio: img.aspectRatio || 1.4,
+          lqip: img.lqip,
+          hotspot: img.hotspot,
+        });
+      }
+    }
+  }
+
+  // Legacy gallery fallback for Col 3 hvis ingen contentBlocks finnes
+  if ((!project.contentBlocks || project.contentBlocks.length === 0) && project.gallery && project.gallery.length > 0) {
+    for (const img of project.gallery) {
+      if (!img.url) continue;
+      mobileCol3Slides.push({
+        _key: img.url,
+        url: img.url,
+        type: 'image',
+        alt: img.caption || img.alt || displayTitle,
+        caption: img.caption,
+        captionEn: img.captionEn,
+        aspectRatio: img.aspectRatio || 1.33,
+        lqip: img.lqip,
+        hotspot: img.hotspot,
+      });
+    }
+  } else if (drawingSlides.length > 0) {
+    for (const s of drawingSlides) {
+      mobileCol3Slides.push(s);
+    }
+  }
+
+  // Bruk automatiske relaterte nyheter dersom ingen newsBlock finnes
+  const finalMobileNewsItems =
+    mobileNewsItems.length > 0 ? mobileNewsItems : relatedNewsItems;
+
+  // Mobil hovedkarusell: første bilde er alltid det samme som i prosjektoversikten på mobil (ingen hopp)
+  const mobilePhotoSlides: ProjectMediaSlide[] = [];
+  const mobileSeenUrls = new Set<string>();
+  const addMobilePhotoSlide = (slide: ProjectMediaSlide) => {
+    const key = (slide.videoUrl || slide.url || '').trim().toLowerCase();
+    if (!key || mobileSeenUrls.has(key)) return;
+    mobileSeenUrls.add(key);
+    mobilePhotoSlides.push(slide);
+  };
+
+  if (project.mobileCoverImage?.url) {
+    addMobilePhotoSlide({
+      _key: 'mobile-cover-image',
+      url: project.mobileCoverImage.url,
+      type: 'image',
+      alt: project.mobileCoverImage.alt || project.coverImageAlt || displayTitle,
+      aspectRatio: project.mobileCoverImage.aspectRatio || 0.75,
+      lqip: project.mobileCoverImage.lqip,
+      hotspot: project.mobileCoverImage.hotspot,
+    });
+  } else if (project.coverImage) {
+    addMobilePhotoSlide({
+      _key: 'mobile-cover-fallback',
+      url: project.coverImage,
+      type: 'image',
+      alt: project.coverImageAlt || displayTitle,
+      aspectRatio: project.coverImageAspectRatio || 1.4,
+      lqip: project.coverImageLqip,
+      hotspot: project.coverImageHotspot,
+    });
+  }
+  for (const slide of photoSlides) {
+    addMobilePhotoSlide(slide);
+  }
+
+  // Kolonne 1: Hero-bilde (uten paginering), metadata, resten av karusellen (ingen flere bilder)
+  const mobileCol1 = (
+    <div className="w-full flex flex-col">
+      {mobilePhotoSlides.length > 0 &&
+        renderMobileSlide(mobilePhotoSlides[0], 0, mobilePhotoSlides.length, true, 'hero')}
+
+      <div className="w-full mb-14">
+        <ProjectDetailHeaderRow project={project} />
+      </div>
+
+      {mobilePhotoSlides.length > 1 && (
+        <div className="w-full flex flex-col gap-12">
+          {mobilePhotoSlides
+            .slice(1)
+            .map((slide, idx) =>
+              renderMobileSlide(slide, idx + 1, mobilePhotoSlides.length, false, 'carousel')
+            )}
+        </div>
+      )}
+    </div>
+  );
+
+  // Kolonne 2: All tekst + relaterte nyheter (ingen relaterte prosjekter)
+  const mobileCol2 = (
+    <div className="w-full px-side-padding flex flex-col gap-14">
+      {mobileTextBlocks.length > 0 ? (
+        mobileTextBlocks.map((block) => (
+          <div key={block._key} className="w-full text-[1rem] text-black">
+            <ProjectLocalizedTextBlock
+              title={block.title}
+              titleEn={block.titleEn}
+              text={block.text}
+              textEn={block.textEn}
+            />
+          </div>
+        ))
+      ) : project.body ? (
+        <div className="w-full text-[1rem] text-black">
+          <div className="text-measure">
+            <div className="news-content !m-0 !max-w-none text-[1.125rem] leading-(--line-height)">
+              <PortableText
+                value={formatPortableText(project.body, isEn ? 'en-GB' : 'nb') || project.body}
+                components={portableTextComponents}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {finalMobileNewsItems.length > 0 && (
+        <div className="w-full">
+          <NewsList items={finalMobileNewsItems} initialActiveId={null} variant="project" />
+        </div>
+      )}
+    </div>
+  );
+
+  // Kolonne 3 (kun hvis prosjektet har øvrige bilder/tegninger fra sidebyggeren)
+  const mobileCol3 =
+    mobileCol3Slides.length > 0 ? (
+      <div className="w-full flex flex-col gap-12">
+        {mobileCol3Slides.map((slide, idx) =>
+          renderMobileSlide(slide, idx, mobileCol3Slides.length, false, 'col3')
+        )}
+      </div>
+    ) : undefined;
+
   return (
-    <Layout noPadding projectTitle={project.title} projectTitleEn={project.titleEn}>
+    <Layout
+      noPadding
+      hideMobileFooter
+      projectTitle={project.title}
+      projectTitleEn={project.titleEn}
+    >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(projectJsonLd) }}
       />
+      <h1 className="sr-only">
+        {displayTitle}
+        {localizedLocation ? ` — ${localizedLocation}` : ''}
+        {' — Studio Tenev'}
+      </h1>
+
+      <ProjectMobileColumns
+        col1={mobileCol1}
+        col2={mobileCol2}
+        col3={mobileCol3}
+        footer={<Footer />}
+      />
+
       <div
-        className={`w-full flex flex-col ${
+        className={`hidden md:flex w-full flex-col ${
           selectedProjects.length > 0
             ? ''
             : 'mb-[calc(3.5rem-var(--fm-1))] md:mb-[calc(4.5rem-var(--fm-1))] xl:mb-[calc(var(--work-carousel-space)-var(--fm-1))]'
         }`}
       >
-        <h1 className="sr-only">
-          {displayTitle}
-          {localizedLocation ? ` — ${localizedLocation}` : ''}
-          {' — Studio Tenev'}
-        </h1>
 
         {photoSlides.length > 0 && (
           <section className="w-full">

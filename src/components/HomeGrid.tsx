@@ -77,7 +77,7 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
   };
 
   return (
-    <ol className="grid grid-cols-1 md:grid-cols-12 md:gap-x-fm-1 gap-y-16 md:gap-y-32 w-full px-side-padding pt-12">
+    <ol className="grid grid-cols-1 md:grid-cols-12 md:gap-x-fm-1 gap-y-16 md:gap-y-32 w-full px-side-padding pt-0 md:pt-12">
       {items.map((item, index) => {
         if (!item) return null;
 

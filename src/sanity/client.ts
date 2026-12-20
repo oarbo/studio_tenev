@@ -225,13 +225,69 @@ export const getProjectsQuery = `
   renderingFirm,
   team,
   size,
-  "coverImage": coalesce(coverImage.asset->url, carouselMedia[_type == "image"][0].asset->url, carouselMedia[defined(asset)][0].asset->url, carouselMedia[_type == "carouselVideo"][0].poster.asset->url, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->url, contentBlocks[_type == "imageBlock"][0].image.asset->url, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->url),
-  "coverImageLqip": coalesce(coverImage.asset->metadata.lqip, carouselMedia[_type == "image"][0].asset->metadata.lqip, carouselMedia[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.lqip, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.lqip),
-  "coverImageAspectRatio": coalesce(coverImage.asset->metadata.dimensions.aspectRatio, carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio, carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.dimensions.aspectRatio),
-  "coverImageDimensions": coalesce(coverImage.asset->metadata.dimensions, carouselMedia[_type == "image"][0].asset->metadata.dimensions, carouselMedia[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.dimensions),
-  "coverImageHotspot": coalesce(coverImage.hotspot, carouselMedia[_type == "image"][0].hotspot, carouselMedia[defined(asset)][0].hotspot, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].hotspot, contentBlocks[_type == "imageBlock"][0].image.hotspot, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.hotspot),
-  "coverImageCrop": coalesce(coverImage.crop, carouselMedia[_type == "image"][0].crop, carouselMedia[defined(asset)][0].crop, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].crop, contentBlocks[_type == "imageBlock"][0].image.crop, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.crop),
-  "coverImageAlt": coalesce(coverImage.alt, carouselMedia[_type == "image"][0].alt, carouselMedia[defined(asset)][0].alt, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt, contentBlocks[_type == "imageBlock"][0].image.alt, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.alt),
+  "coverImage": select(
+    defined(coverImage.asset) => coverImage.asset->url,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->url,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->url,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->url,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->url,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->url,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->url
+  ),
+  "coverImageLqip": select(
+    defined(coverImage.asset) => coverImage.asset->metadata.lqip,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->metadata.lqip,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->metadata.lqip,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->metadata.lqip,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.lqip,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->metadata.lqip,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.lqip
+  ),
+  "coverImageAspectRatio": select(
+    defined(coverImage.asset) => coverImage.asset->metadata.dimensions.aspectRatio,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->metadata.dimensions.aspectRatio,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions.aspectRatio,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions.aspectRatio,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.dimensions.aspectRatio
+  ),
+  "coverImageDimensions": select(
+    defined(coverImage.asset) => coverImage.asset->metadata.dimensions,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->metadata.dimensions,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->metadata.dimensions,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->metadata.dimensions,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.dimensions
+  ),
+  "coverImageHotspot": select(
+    defined(coverImage.asset) => coverImage.hotspot,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].hotspot,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].hotspot,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.hotspot,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].hotspot,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.hotspot,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.hotspot
+  ),
+  "coverImageCrop": select(
+    defined(coverImage.asset) => coverImage.crop,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].crop,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].crop,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.crop,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].crop,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.crop,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.crop
+  ),
+  "coverImageAlt": select(
+    defined(coverImage.asset) => coverImage.alt,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].alt,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].alt,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].alt,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.alt,
+    defined(contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset) => contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.alt
+  ),
   "mobileCoverImage": select(
     defined(mobileCoverImage.asset) => {
       "url": mobileCoverImage.asset->url,
@@ -345,14 +401,110 @@ export const getProjectBySlugQuery = `
       "filename": video.asset->originalFilename
     }
   },
-  "coverImage": coalesce(coverImage.asset->url, carouselMedia[_type == "image"][0].asset->url, carouselMedia[defined(asset)][0].asset->url, carouselMedia[_type == "carouselVideo"][0].poster.asset->url, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->url, contentBlocks[_type == "imageBlock"][0].image.asset->url),
-  "coverImageLqip": coalesce(coverImage.asset->metadata.lqip, carouselMedia[_type == "image"][0].asset->metadata.lqip, carouselMedia[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.lqip),
-  "coverImageAspectRatio": coalesce(coverImage.asset->metadata.dimensions.aspectRatio, carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio, carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions.aspectRatio),
-  "coverImageDimensions": coalesce(coverImage.asset->metadata.dimensions, carouselMedia[_type == "image"][0].asset->metadata.dimensions, carouselMedia[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions),
-  "coverImageHotspot": coalesce(coverImage.hotspot, carouselMedia[_type == "image"][0].hotspot, carouselMedia[defined(asset)][0].hotspot, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].hotspot, contentBlocks[_type == "imageBlock"][0].image.hotspot),
-  "coverImageCrop": coalesce(coverImage.crop, carouselMedia[_type == "image"][0].crop, carouselMedia[defined(asset)][0].crop, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].crop, contentBlocks[_type == "imageBlock"][0].image.crop),
-  "coverImageAlt": coalesce(coverImage.alt, carouselMedia[_type == "image"][0].alt, carouselMedia[defined(asset)][0].alt, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt, contentBlocks[_type == "imageBlock"][0].image.alt),
+  "coverImage": select(
+    defined(coverImage.asset) => coverImage.asset->url,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->url,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->url,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->url,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->url,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->url
+  ),
+  "coverImageLqip": select(
+    defined(coverImage.asset) => coverImage.asset->metadata.lqip,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->metadata.lqip,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->metadata.lqip,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->metadata.lqip,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.lqip,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->metadata.lqip
+  ),
+  "coverImageAspectRatio": select(
+    defined(coverImage.asset) => coverImage.asset->metadata.dimensions.aspectRatio,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->metadata.dimensions.aspectRatio,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions.aspectRatio,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions.aspectRatio
+  ),
+  "coverImageDimensions": select(
+    defined(coverImage.asset) => coverImage.asset->metadata.dimensions,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].asset->metadata.dimensions,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].asset->metadata.dimensions,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.asset->metadata.dimensions,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions
+  ),
+  "coverImageHotspot": select(
+    defined(coverImage.asset) => coverImage.hotspot,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].hotspot,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].hotspot,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.hotspot,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].hotspot,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.hotspot
+  ),
+  "coverImageCrop": select(
+    defined(coverImage.asset) => coverImage.crop,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].crop,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].crop,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].poster.crop,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].crop,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.crop
+  ),
+  "coverImageAlt": select(
+    defined(coverImage.asset) => coverImage.alt,
+    defined(carouselMedia[_type == "image"][0].asset) => carouselMedia[_type == "image"][0].alt,
+    defined(carouselMedia[defined(asset)][0].asset) => carouselMedia[defined(asset)][0].alt,
+    defined(carouselMedia[_type == "carouselVideo"][0].poster.asset) => carouselMedia[_type == "carouselVideo"][0].alt,
+    defined(contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset) => contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt,
+    defined(contentBlocks[_type == "imageBlock"][0].image.asset) => contentBlocks[_type == "imageBlock"][0].image.alt
+  ),
   "coverImageFilename": coverImage.asset->originalFilename,
+  "mobileCoverImage": select(
+    defined(mobileCoverImage.asset) => {
+      "url": mobileCoverImage.asset->url,
+      "alt": mobileCoverImage.alt,
+      "aspectRatio": mobileCoverImage.asset->metadata.dimensions.aspectRatio,
+      "dimensions": mobileCoverImage.asset->metadata.dimensions,
+      "lqip": mobileCoverImage.asset->metadata.lqip,
+      "hotspot": mobileCoverImage.hotspot,
+      "crop": mobileCoverImage.crop
+    },
+    defined(carouselMedia[defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0].asset) => carouselMedia[defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0] {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    },
+    defined(contentBlocks[_type == "carouselBlock" && disabled != true].items[][defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0].asset) => contentBlocks[_type == "carouselBlock" && disabled != true].items[][defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0] {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    },
+    defined(contentBlocks[_type == "imageBlock" && disabled != true && image.asset->metadata.dimensions.aspectRatio < 1][0].image.asset) => contentBlocks[_type == "imageBlock" && disabled != true && image.asset->metadata.dimensions.aspectRatio < 1][0].image {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    },
+    defined(contentBlocks[_type == "columnsBlock" && disabled != true].columns[][_type == "columnImage" && image.asset->metadata.dimensions.aspectRatio < 1][0].image.asset) => contentBlocks[_type == "columnsBlock" && disabled != true].columns[][_type == "columnImage" && image.asset->metadata.dimensions.aspectRatio < 1][0].image {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    }
+  ),
   gallery[] {
     "url": asset->url,
     alt,
@@ -809,10 +961,37 @@ export const getFrontpageData = cache(async <T = Record<string, unknown>>(): Pro
 });
 
 export const getProjectsData = cache(async <T = unknown[]>(): Promise<T> => {
-  return sanityFetch<T>({
-    query: getProjectsQuery,
-    tags: ['project'],
-  }).catch(() => [] as unknown as T);
+  try {
+    const result = await sanityFetch<{
+      projects: Array<{ _id: string }>;
+      orderedIds?: string[];
+    }>({
+      query: `{
+        "projects": ${getProjectsQuery},
+        "orderedIds": *[_id == "projectOrder"][0].orderedIds
+      }`,
+      tags: ['project', 'projectOrder'],
+    });
+    const projects = Array.isArray(result?.projects) ? result.projects : [];
+    const orderedIds = Array.isArray(result?.orderedIds) ? result.orderedIds : [];
+    if (orderedIds.length === 0) {
+      return projects as unknown as T;
+    }
+    const orderMap = new Map<string, number>();
+    orderedIds.forEach((id, idx) => orderMap.set(id.replace(/^drafts\./, ''), idx));
+
+    const sorted = [...projects].sort((a, b) => {
+      const idxA = orderMap.get(a._id.replace(/^drafts\./, ''));
+      const idxB = orderMap.get(b._id.replace(/^drafts\./, ''));
+      if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+      if (idxA !== undefined) return -1;
+      if (idxB !== undefined) return 1;
+      return 0;
+    });
+    return sorted as unknown as T;
+  } catch {
+    return [] as unknown as T;
+  }
 });
 
 export const getProjectBySlug = cache(async <T = Record<string, unknown>>(slug: string): Promise<T | null> => {
