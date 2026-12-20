@@ -36,7 +36,8 @@ const videoAspectCache = new Map<string, number>();
 /**
  * Beregner bredde og styling for hver enkelt slide basert på brukerens valg i Sanity:
  * - full: fyller hele skjermbredden (100vw)
- * - large (8 kol), medium (6 kol), small (4 kol), xsmall (2 kol): tilpasset kolonnebredde
+ * - fullHeight: fyller hele skjermhøyden ut til topp og bunn (100dvh, for høydeformater)
+ * - large (Stor), medium (Medium), small (Liten), xsmall (Ekstra liten): skalerte bredder
  * - default: følger standard karusellhøyde (var(--carousel-h)) og proporsjonal bredde
  * Bildet/videoen bruker alltid object-contain så det aldri beskjæres.
  */
@@ -55,6 +56,14 @@ function getSlideItemDimensions(
       slideWidth: '100vw',
       slideMarginClass: marginClass,
       sizes: '100vw',
+    };
+  }
+
+  if (size === 'fullHeight') {
+    return {
+      slideWidth: `min(100vw, calc(100dvh * ${ar}))`,
+      slideMarginClass: marginClass,
+      sizes: '(max-width: 768px) 100vw, 75vw',
     };
   }
 
@@ -124,18 +133,22 @@ function ProjectMediaStaticView({
 
   const effectiveAspect = videoAspect || slide.aspectRatio || 1.4;
 
+  const isFullHeight = slide.size === 'fullHeight';
   const containerHeightCss =
     slide.size === 'full'
       ? `max(var(--carousel-h), calc(100vw / ${effectiveAspect}))`
+      : isFullHeight
+      ? '100dvh'
       : 'var(--carousel-h)';
 
   const dims = getSlideItemDimensions(slide, true, effectiveAspect);
 
   return (
     <div
+      data-full-height={isFullHeight ? 'true' : undefined}
       className={`w-full bg-white carousel-hero-container carousel-tablet-view ${
         isInline
-          ? 'carousel-inline py-6 md:py-10'
+          ? 'carousel-inline py-0'
           : 'project-detail-hero pt-20 pb-16'
       } overflow-hidden relative select-none cursor-default`}
     >
@@ -276,10 +289,11 @@ function ProjectMediaCarouselInner({
   }, [displaySlides, isTwoSlides, singleSlide]);
 
   // Finner største høydebehov blant bildene:
-  // Dersom ett eller flere bilder er satt til 'full', defineres karusellens faste høyde
-  // av den høyeste fullskjerms-sliden (lavest aspect ratio gir høyest høyde ved 100vw),
-  // slik at karusellen tar opp den plassen og siden aldri hopper ved blaing.
+  // - 'full' (full bredde): høyden defineres av 100vw / laveste aspectRatio
+  // - 'fullHeight' (full høyde ut til topp og bunn): minst 100dvh
+  // slik at karusellen tar opp fast høyde og siden aldri hopper ved blaing.
   const fullscreenSlides = displaySlides.filter((s) => s.size === 'full');
+  const hasFullHeight = displaySlides.some((s) => s.size === 'fullHeight');
   const minFullscreenAspect =
     fullscreenSlides.length > 0
       ? Math.min(
@@ -289,9 +303,14 @@ function ProjectMediaCarouselInner({
         )
       : null;
 
-  const containerHeightCss = minFullscreenAspect
-    ? `max(var(--carousel-h), calc(100vw / ${minFullscreenAspect}))`
-    : 'var(--carousel-h)';
+  const containerHeightCss =
+    minFullscreenAspect && hasFullHeight
+      ? `max(100dvh, calc(100vw / ${minFullscreenAspect}))`
+      : minFullscreenAspect
+      ? `max(var(--carousel-h), calc(100vw / ${minFullscreenAspect}))`
+      : hasFullHeight
+      ? '100dvh'
+      : 'var(--carousel-h)';
 
   // Hvis 2 bilder i fler-bilde karusellmodus (!singleSlide), starter vi på index 1 (A)
   const startIndex = isTwoSlides && !singleSlide ? 1 : 0;
@@ -355,41 +374,18 @@ function ProjectMediaCarouselInner({
     };
   }, []);
 
-  // Finner den sentrale aksen (X-posisjon på skjermen) for det aktive/midtstilte bildet
-  const getCenterSlideAxis = useCallback((): number => {
-    if (typeof window === 'undefined') return 0;
-    const screenCenter = window.innerWidth / 2;
-    if (!emblaApi) return screenCenter;
-
-    const slideNodes = emblaApi.slideNodes?.() as HTMLElement[] | undefined;
-    if (!slideNodes || slideNodes.length === 0) return screenCenter;
-
-    let closestCenter = screenCenter;
-    let minDistance = Infinity;
-
-    for (let i = 0; i < slideNodes.length; i++) {
-      const node = slideNodes[i];
-      const imageEl =
-        (node.querySelector('.carousel-image-container') as HTMLElement) ||
-        (node.firstElementChild as HTMLElement) ||
-        node;
-      const rect = imageEl.getBoundingClientRect();
-
-      // Ignorer slides langt utenfor synsfeltet
-      if (rect.right <= -50 || rect.left >= window.innerWidth + 50) continue;
-
-      const slideCenter = (rect.left + rect.right) / 2;
-      const dist = Math.abs(slideCenter - screenCenter);
-      if (dist < minDistance) {
-        minDistance = dist;
-        closestCenter = slideCenter;
-      }
+  // Fast horisontal midtakse for karusellbåndet (skjermmidten), slik at pilsone og peker
+  // aldri hopper fra høyre til venstre mens bildene animerer forbi midten.
+  const getCenterAxis = useCallback((): number => {
+    const bandEl = bandRef.current;
+    if (bandEl) {
+      const rect = bandEl.getBoundingClientRect();
+      return (rect.left + rect.right) / 2;
     }
+    return typeof window !== 'undefined' ? window.innerWidth / 2 : 0;
+  }, []);
 
-    return closestCenter;
-  }, [emblaApi]);
-
-  // Oppdaterer peker (< eller >) rAF-throttlet basert på om musen er til venstre eller høyre for bildets sentrale akse
+  // Oppdaterer peker (< eller >) rAF-throttlet basert på om musen er til venstre eller høyre for midtaksen
   const updateCursorOnMove = useCallback(
     (clientX: number, clientY: number) => {
       if (typeof window === 'undefined' || window.innerWidth < 1280) return;
@@ -409,11 +405,11 @@ function ProjectMediaCarouselInner({
           return;
         }
 
-        const centerAxis = getCenterSlideAxis();
+        const centerAxis = (bandRect.left + bandRect.right) / 2;
         setCursorRole(pos.x < centerAxis ? 'prev' : 'next');
       });
     },
-    [getCenterSlideAxis]
+    []
   );
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
@@ -447,6 +443,46 @@ function ProjectMediaCarouselInner({
   const scrollNext = useCallback(() => {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
+
+  const scrollToSlide = useCallback(
+    (targetIndex: number) => {
+      if (!emblaApi || displaySlides.length <= 1) return;
+      const totalSnaps = infiniteSlides.length;
+      const currentSnap = emblaApi.selectedScrollSnap();
+
+      const matchingSnaps: number[] = [];
+      for (let snap = 0; snap < totalSnaps; snap++) {
+        const logicalIdx =
+          isTwoSlides && !singleSlide
+            ? snap % 2 === 1
+              ? 0
+              : 1
+            : snap % displaySlides.length;
+        if (logicalIdx === targetIndex) {
+          matchingSnaps.push(snap);
+        }
+      }
+
+      if (matchingSnaps.length === 0) return;
+
+      let bestSnap = matchingSnaps[0];
+      let minDist = Infinity;
+      for (const snap of matchingSnaps) {
+        const direct = Math.abs(snap - currentSnap);
+        const wrapped = totalSnaps - direct;
+        const dist = Math.min(direct, wrapped);
+        if (dist < minDist) {
+          minDist = dist;
+          bestSnap = snap;
+        }
+      }
+
+      const engine = emblaApi.internalEngine();
+      if (engine) engine.scrollBody.useDuration(20).useFriction(0.76);
+      emblaApi.scrollTo(bestSnap);
+    },
+    [emblaApi, displaySlides.length, infiniteSlides.length, isTwoSlides, singleSlide]
+  );
 
   // Sentrerer karusellen mykt og presist i midten av vinduet vertikalt dersom den er delvis utenfor
   const centerInViewport = useCallback(() => {
@@ -508,31 +544,28 @@ function ProjectMediaCarouselInner({
       const engine = emblaApi.internalEngine();
       if (engine) engine.scrollBody.useDuration(18).useFriction(0.75);
 
-      const centerAxis = getCenterSlideAxis();
+      const centerAxis = getCenterAxis();
       if (e.clientX < centerAxis) {
         emblaApi.scrollPrev();
       } else {
         emblaApi.scrollNext();
       }
     },
-    [emblaApi, centerInViewport, getCenterSlideAxis]
+    [emblaApi, centerInViewport, getCenterAxis]
   );
 
-  // Oppdaterer peker når karusellen scroller eller finner ro dersom musen står i ro
+  // Oppdater peker dersom siden rulles vertikalt ut fra under musepekeren
   useEffect(() => {
-    if (!emblaApi) return;
-    const onUpdate = () => {
+    const onWindowScroll = () => {
       if (latestMousePosRef.current) {
         updateCursorOnMove(latestMousePosRef.current.x, latestMousePosRef.current.y);
       }
     };
-    emblaApi.on('settle', onUpdate);
-    emblaApi.on('scroll', onUpdate);
+    window.addEventListener('scroll', onWindowScroll, { passive: true });
     return () => {
-      emblaApi.off('settle', onUpdate);
-      emblaApi.off('scroll', onUpdate);
+      window.removeEventListener('scroll', onWindowScroll);
     };
-  }, [emblaApi, updateCursorOnMove]);
+  }, [updateCursorOnMove]);
 
   // Tastaturnavigasjon med venstre / høyre piltaster
   useEffect(() => {
@@ -632,12 +665,17 @@ function ProjectMediaCarouselInner({
   return (
     <div
       ref={containerRef}
+      data-full-height={hasFullHeight ? 'true' : undefined}
       onPointerEnter={(e) => {
         if (e.pointerType === 'touch') return;
         updateCursorOnMove(e.clientX, e.clientY);
       }}
       onPointerLeave={() => {
         latestMousePosRef.current = null;
+        if (cursorRafRef.current !== null) {
+          cancelAnimationFrame(cursorRafRef.current);
+          cursorRafRef.current = null;
+        }
         setCursorRole('default');
       }}
       onPointerDown={handlePointerDown}
@@ -647,7 +685,7 @@ function ProjectMediaCarouselInner({
       onClick={handleSlideClick}
       className={`w-full bg-white carousel-hero-container carousel-tablet-view ${
         isInline
-          ? 'carousel-inline py-6 md:py-10'
+          ? 'carousel-inline py-0'
           : 'project-detail-hero pt-20 pb-16'
       } overflow-hidden relative select-none ${cursorClass}`}
     >
@@ -763,6 +801,49 @@ function ProjectMediaCarouselInner({
           />
         </div>
       )}
+      {!isInline && displaySlides.length > 1 && (() => {
+        const total = displaySlides.length;
+        // Start første bilde (index 0) på midtstreken slik at skalaen viser
+        // at man kan navigere både bakover (venstre) og fremover (høyre) i loopen.
+        const centerOffset = Math.floor((total - 1) / 2);
+
+        return (
+          <nav
+            aria-label={locale === 'en' ? 'Slide pagination' : 'Bildenavigasjon'}
+            data-has-caption={Boolean(activeSlide?.caption || activeSlide?.captionEn) ? 'true' : 'false'}
+            className="project-hero-pagination"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onPointerMove={(e) => {
+              e.stopPropagation();
+              setCursorRole('default');
+            }}
+          >
+            {displaySlides.map((_, slotIdx) => {
+              const slideIdx = (slotIdx - centerOffset + total) % total;
+              const slide = displaySlides[slideIdx];
+              const isActive = slideIdx === activeIndex;
+              return (
+                <button
+                  key={slide._key || slide.videoUrl || slide.url || slideIdx}
+                  type="button"
+                  aria-label={
+                    locale === 'en'
+                      ? `Image ${slideIdx + 1} of ${total}`
+                      : `Bilde ${slideIdx + 1} av ${total}`
+                  }
+                  aria-current={isActive ? 'true' : undefined}
+                  data-active={isActive ? 'true' : 'false'}
+                  onClick={() => scrollToSlide(slideIdx)}
+                  className="project-hero-tick-btn"
+                >
+                  <span aria-hidden="true" className="project-hero-tick" />
+                </button>
+              );
+            })}
+          </nav>
+        );
+      })()}
       {lightboxIndex !== null && (
         <MediaLightbox
           slides={displaySlides}
@@ -798,6 +879,40 @@ export default function ProjectMediaCarousel({
     }
     return result;
   }, [slides]);
+
+  // På desktop (≥ 1280px) scroller Pil ned / Pil opp mellom fullskjerm-karusellen og metadata/tekst
+  useEffect(() => {
+    if (isInline) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (typeof window === 'undefined' || window.innerWidth < 1280) return;
+      const activeTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (['input', 'textarea', 'select'].includes(activeTag)) return;
+
+      const metaEl =
+        document.getElementById('project-metadata') ||
+        document.getElementById('project-details');
+
+      if (e.key === 'ArrowDown' && metaEl) {
+        const metaTop = metaEl.getBoundingClientRect().top + window.scrollY;
+        if (window.scrollY < metaTop - 10) {
+          e.preventDefault();
+          metaEl.scrollIntoView({ behavior: 'smooth' });
+        }
+      } else if (e.key === 'ArrowUp') {
+        const metaTop = metaEl
+          ? metaEl.getBoundingClientRect().top + window.scrollY
+          : Infinity;
+        if (window.scrollY > 0 && window.scrollY <= metaTop + 40) {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isInline]);
 
   if (!displaySlides || displaySlides.length === 0) return null;
 

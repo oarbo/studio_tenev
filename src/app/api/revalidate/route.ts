@@ -113,13 +113,18 @@ export async function POST(request: NextRequest) {
       revalidatePath('/en/studio');
       revalidatePath('/applications');
       revalidatePath('/en/applications');
+    } else if (docType === 'landingPage') {
+      revalidateTag('landingPage', 'max');
+      revalidatedTags.push('landingPage');
+      revalidatePath('/');
+      revalidatePath('/en');
     } else if (docType === 'siteSettings') {
       revalidateTag('siteSettings', 'max');
       revalidatedTags.push('siteSettings');
       revalidatePath('/', 'layout');
     } else {
       // Fallback: revalider alle hoved-tags dersom payload mangler _type
-      for (const tag of ['siteSettings', 'studio', 'project', 'news']) {
+      for (const tag of ['siteSettings', 'landingPage', 'studio', 'project', 'news']) {
         revalidateTag(tag, 'max');
         revalidatedTags.push(tag);
       }

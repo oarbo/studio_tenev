@@ -5,6 +5,7 @@ import {
   StringInputProps,
   TextInputProps,
   ArrayOfObjectsInputProps,
+  FieldProps,
   Path,
   set,
   unset,
@@ -151,6 +152,36 @@ function TranslateToolbar({
   );
 }
 
+export function BilingualField(props: FieldProps) {
+  const { children, validation } = props;
+
+  return (
+    <Stack space={2}>
+      {children}
+      {validation && validation.length > 0 && (
+        <Stack space={1}>
+          {validation.map((item, idx) => (
+            <Text
+              key={idx}
+              size={1}
+              style={{
+                color:
+                  item.level === 'error'
+                    ? '#dc2626'
+                    : item.level === 'warning'
+                    ? '#d97706'
+                    : '#2563eb',
+              }}
+            >
+              {item.message}
+            </Text>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
 export function TranslateStringInput(props: StringInputProps) {
   const { value, onChange, schemaType, readOnly, path } = props;
 
@@ -287,7 +318,7 @@ export function TranslateBlockInput(props: ArrayOfObjectsInputProps) {
         readOnly={readOnly}
         onTranslate={handleTranslate}
       />
-      {renderDefault(props)}
+      <div data-st-lang={isEn ? 'en' : 'no'}>{renderDefault(props)}</div>
     </Stack>
   );
 }

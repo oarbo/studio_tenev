@@ -26,6 +26,13 @@ export interface ProjectListItem {
   coverImageHotspot?: SanityHotspot;
   coverImageAspectRatio?: number;
   coverImageAlt?: string;
+  mobileCoverImage?: {
+    url: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  };
   summary?: string;
   summaryEn?: string;
   body?: React.ReactNode;
@@ -385,7 +392,10 @@ export default function ProjectList({
           const projectTags = getProjectTags(item);
           const displayTitle = (locale === 'en' && item.titleEn) ? item.titleEn : item.title;
           const displaySummary = (locale === 'en' && item.summaryEn) ? item.summaryEn : item.summary;
-          const displayStatus = (locale === 'en' && item.statusEn) ? item.statusEn : translateStatus(item.status);
+          const displayStatus =
+            locale === 'en' && item.statusEn
+              ? translateStatus(item.statusEn)
+              : translateStatus(item.status);
 
           return (
             <div
@@ -469,20 +479,53 @@ export default function ProjectList({
                       {/* Left Column: Thumbnail Image if available */}
                       <div className="md:col-span-3 xl:col-span-1 mb-6 md:mb-0 md:pr-4 md:pt-[0.28em]">
                         {item.coverImage ? (
-                          <div
-                            className="relative w-full overflow-hidden bg-gray-50"
-                            style={{ aspectRatio: item.coverImageAspectRatio || 1.33 }}
-                          >
-                            <SanityImage
-                              src={item.coverImage}
-                              alt={item.coverImageAlt || displayTitle}
-                              fill
-                              lqip={item.coverImageLqip}
-                              hotspot={item.coverImageHotspot}
-                              className="object-cover"
-                              sizes="(max-width: 768px) 100vw, 25vw"
-                            />
-                          </div>
+                          item.mobileCoverImage?.url && item.mobileCoverImage.url !== item.coverImage ? (
+                            <>
+                              <div
+                                className="md:hidden relative w-full overflow-hidden bg-gray-50"
+                                style={{ aspectRatio: item.mobileCoverImage.aspectRatio || 0.75 }}
+                              >
+                                <SanityImage
+                                  src={item.mobileCoverImage.url}
+                                  alt={item.mobileCoverImage.alt || item.coverImageAlt || displayTitle}
+                                  fill
+                                  lqip={item.mobileCoverImage.lqip}
+                                  hotspot={item.mobileCoverImage.hotspot}
+                                  className="object-cover"
+                                  sizes="100vw"
+                                />
+                              </div>
+                              <div
+                                className="hidden md:block relative w-full overflow-hidden bg-gray-50"
+                                style={{ aspectRatio: item.coverImageAspectRatio || 1.33 }}
+                              >
+                                <SanityImage
+                                  src={item.coverImage}
+                                  alt={item.coverImageAlt || displayTitle}
+                                  fill
+                                  lqip={item.coverImageLqip}
+                                  hotspot={item.coverImageHotspot}
+                                  className="object-cover"
+                                  sizes="25vw"
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            <div
+                              className="relative w-full overflow-hidden bg-gray-50"
+                              style={{ aspectRatio: item.coverImageAspectRatio || 1.33 }}
+                            >
+                              <SanityImage
+                                src={item.coverImage}
+                                alt={item.coverImageAlt || displayTitle}
+                                fill
+                                lqip={item.coverImageLqip}
+                                hotspot={item.coverImageHotspot}
+                                className="object-cover"
+                                sizes="(max-width: 768px) 100vw, 25vw"
+                              />
+                            </div>
+                          )
                         ) : null}
                       </div>
 

@@ -1,5 +1,5 @@
 import { defineType, defineField } from 'sanity';
-import { TranslateStringInput, TranslateTextInput } from '../components/TranslateInputs';
+import { BilingualField, TranslateStringInput, TranslateTextInput } from '../components/TranslateInputs';
 
 export const newsType = defineType({
   name: 'news',
@@ -7,30 +7,42 @@ export const newsType = defineType({
   type: 'document',
   fieldsets: [
     {
+      name: 'metaGroup',
+      title: 'Dato & Kategori',
+      options: { columns: 2 },
+    },
+    {
       name: 'titleGroup',
       title: 'Tittel',
-      options: { columns: 2 }
+      options: { columns: 2 },
     },
     {
       name: 'summaryGroup',
       title: 'Sammendrag',
-      options: { columns: 2 }
-    }
+      options: { columns: 2 },
+    },
+    {
+      name: 'landingMediaGroup',
+      title: 'Alternativ forside-visning (Forside-grid, valgfritt)',
+      options: { columns: 2, collapsible: true, collapsed: true },
+    },
   ],
   fields: [
     defineField({
       name: 'date',
-      title: 'Date',
+      title: 'Dato',
       type: 'datetime',
+      fieldset: 'metaGroup',
       validation: (Rule) => Rule.required(),
     }),
     defineField({
       name: 'tag',
-      title: 'Tag',
+      title: 'Kategori / Tag',
       type: 'string',
-      description: 'Tags: Pris, Foredrag, Publikasjon, Podcast, Utstilling, Video',
+      fieldset: 'metaGroup',
       options: {
         list: [
+          { title: 'Nyhet', value: 'Nyhet' },
           { title: 'Pris', value: 'Pris' },
           { title: 'Foredrag', value: 'Foredrag' },
           { title: 'Publikasjon', value: 'Publikasjon' },
@@ -38,6 +50,7 @@ export const newsType = defineType({
           { title: 'Utstilling', value: 'Utstilling' },
           { title: 'Video', value: 'Video' },
         ],
+        layout: 'dropdown',
       },
     }),
     defineField({
@@ -45,7 +58,7 @@ export const newsType = defineType({
       title: 'Norsk',
       type: 'string',
       fieldset: 'titleGroup',
-      components: { input: TranslateStringInput },
+      components: { field: BilingualField, input: TranslateStringInput },
       validation: (Rule) => Rule.required(),
     }),
     defineField({
@@ -53,14 +66,99 @@ export const newsType = defineType({
       title: 'Engelsk',
       type: 'string',
       fieldset: 'titleGroup',
-      components: { input: TranslateStringInput },
+      components: { field: BilingualField, input: TranslateStringInput },
     }),
     defineField({
+      name: 'summary',
+      title: 'Norsk',
+      type: 'text',
+      rows: 4,
+      fieldset: 'summaryGroup',
+      components: { field: BilingualField, input: TranslateTextInput },
+    }),
+    defineField({
+      name: 'summaryEn',
+      title: 'Engelsk',
+      type: 'text',
+      rows: 4,
+      fieldset: 'summaryGroup',
+      components: { field: BilingualField, input: TranslateTextInput },
+    }),
+    defineField({
+      name: 'link',
+      title: 'Ekstern lenke (Valgfri)',
+      description: 'Lenke til artikkel, prisutdeling, foredrag eller ekstern nettside.',
+      placeholder: 'https://...',
+      type: 'url',
+      validation: (Rule) =>
+        Rule.uri({ scheme: ['https', 'http'], allowRelative: true }),
+    }),
+    defineField({
+      name: 'relatedProjects',
+      title: 'Tilknyttede prosjekter',
+      description:
+        'Koble denne nyhetssaken til prosjekt(er). Nyheten vises automatisk rett under brødteksten på prosjektsiden (eller der «Nyhetsliste / Presse» er plassert i Sidebyggeren).',
+      type: 'array',
+      of: [{ type: 'reference', to: [{ type: 'project' }] }],
+    }),
+    defineField({
+      name: 'image',
+      title: 'Hovedbilde',
+      type: 'image',
+      options: {
+        hotspot: true,
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+          type: 'string',
+        }),
+      ],
+    }),
+    defineField({
+      name: 'landingImage',
+      title: 'Forsidebilde',
+      description: 'Brukes i forside-gridet i stedet for hovedbildet hvis valgt.',
+      type: 'image',
+      fieldset: 'landingMediaGroup',
+      options: {
+        hotspot: true,
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+          type: 'string',
+        }),
+      ],
+    }),
+    defineField({
+      name: 'autoplayVideo',
+      title: 'Forsidevideo (MP4)',
+      type: 'file',
+      description: 'Kort, lydløs video som spilles automatisk i forside-gridet.',
+      fieldset: 'landingMediaGroup',
+      options: {
+        accept: 'video/mp4',
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+          type: 'string',
+        }),
+      ],
+    }),
+
+    // =========================================================
+    // UTGÅTTE SKJULTE FELT (beholdes for bakoverkompatibilitet)
+    // =========================================================
+    defineField({
       name: 'category',
-      title: 'Type (Utgått – bruk Tag)',
+      title: 'Type (Utgått – bruk Kategori / Tag)',
       type: 'string',
       hidden: true,
-      description: 'F.eks. Publikasjon, Nyheter, Presse, Pris, Podcast',
       options: {
         list: [
           { title: 'Nyheter', value: 'Nyheter' },
@@ -76,75 +174,31 @@ export const newsType = defineType({
       title: 'Hvem (Utgått)',
       type: 'string',
       hidden: true,
-      description: 'F.eks. Architizer, New Norm, Studio Tenev...',
     }),
     defineField({
       name: 'medium',
       title: 'Hva (Utgått)',
       type: 'string',
       hidden: true,
-      description: 'F.eks. Bok, Artikkel, Intervju, Tidsskrift, Forelesning, Flisworkshop...',
     }),
     defineField({
       name: 'project',
-      title: 'Navn / Prosjekt (Utgått – bruk Tilknyttet prosjekt)',
+      title: 'Navn / Prosjekt (Utgått – bruk Tilknyttede prosjekter)',
       type: 'string',
       hidden: true,
-      description: 'F.eks. Torgallmenningen 10, Laserlab, Studio, Geilo hytte...',
     }),
     defineField({
-      name: 'relatedProjects',
-      title: 'Tilknyttet prosjekt',
-      description: 'Koble denne nyhetssaken til prosjekt(er). Nyheten vil da automatisk vises som et lukket listeelement nederst på prosjektsiden. (Du kan koble herfra eller fra prosjektsiden, aldri duplikater).',
-      type: 'array',
-      of: [{ type: 'reference', to: [{ type: 'project' }] }],
+      name: 'trashed',
+      title: 'I papirkurv',
+      type: 'boolean',
+      initialValue: false,
+      hidden: true,
     }),
     defineField({
-      name: 'summary',
-      title: 'Norsk',
-      type: 'text',
-      rows: 4,
-      fieldset: 'summaryGroup',
-      components: { input: TranslateTextInput },
-    }),
-    defineField({
-      name: 'summaryEn',
-      title: 'Engelsk',
-      type: 'text',
-      rows: 4,
-      fieldset: 'summaryGroup',
-      components: { input: TranslateTextInput },
-    }),
-    defineField({
-      name: 'image',
-      title: 'Image',
-      type: 'image',
-      options: {
-        hotspot: true,
-      },
-    }),
-    defineField({
-      name: 'landingImage',
-      title: 'Alternativt bilde for landingssiden (Forside-grid)',
-      description: 'Valgfritt. Hvis du vil bruke et annet bilde på forsiden enn nyhetens hovedbilde.',
-      type: 'image',
-      options: {
-        hotspot: true,
-      },
-    }),
-    defineField({
-      name: 'autoplayVideo',
-      title: 'Autoplay Video (MP4)',
-      type: 'file',
-      description: 'Last opp en kort, lydløs video som skal spilles automatisk i gridet.',
-      options: {
-        accept: 'video/mp4'
-      }
-    }),
-    defineField({
-      name: 'link',
-      title: 'External Link',
-      type: 'url',
+      name: 'trashedAt',
+      title: 'Flyttet til papirkurv',
+      type: 'datetime',
+      hidden: true,
     }),
   ],
   preview: {
@@ -159,7 +213,7 @@ export const newsType = defineType({
       const year = selection.date ? new Date(selection.date).getFullYear() : '';
       const subtitle = [year, selection.tag, selection.source].filter(Boolean).join(' · ');
       return {
-        title: selection.title,
+        title: selection.title || 'Uten tittel',
         subtitle: subtitle || selection.date,
         media: selection.media,
       };

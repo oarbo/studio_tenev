@@ -123,7 +123,7 @@ export default function WorkFilter({ items, initialTag }: WorkFilterProps) {
 
   return (
     <div className="w-full flex flex-col pt-0">
-      <div className="w-full min-h-[calc(100vh-10rem)] min-h-[calc(100dvh-10rem)]">
+      <div className="w-full md:min-h-[calc(100vh-10rem)] md:min-h-[calc(100dvh-10rem)]">
         <ProjectList
           items={sortedItems}
           sortBy={sortBy}

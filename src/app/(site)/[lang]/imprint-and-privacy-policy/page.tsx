@@ -62,6 +62,7 @@ export default async function ImprintAndPrivacyPolicyPage({
       <ImprintContent
         studioName={siteSettings?.studioName}
         address={siteSettings?.address}
+        orgNumber={siteSettings?.orgNumber}
         contactEmail={siteSettings?.contactEmail}
         credits={credits}
       />

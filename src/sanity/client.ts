@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { createClient, type QueryParams } from 'next-sanity';
 import { apiVersion, dataset, projectId } from './env';
+import { applySanityCropsRecursive } from '@/utils/sanityImage';
 
 /**
  * Standard Sanity-klient med globalt Edge CDN for lynrask lesing.
@@ -31,8 +32,11 @@ interface SanityFetchOptions {
   useCdn?: boolean;
 }
 
+const isDev = process.env.NODE_ENV === 'development';
+
 /**
  * Sentralisert Sanity-henting med Next.js cache-tags for on-demand revalidation via /api/revalidate.
+ * I lokal utvikling (dev) hentes data alltid ferskt uten CDN/Next-cache slik at publiseringer i Sanity synes umiddelbart.
  */
 export async function sanityFetch<T>({
   query,
@@ -41,24 +45,32 @@ export async function sanityFetch<T>({
   revalidate = 3600,
   useCdn = true,
 }: SanityFetchOptions): Promise<T> {
+  if (isDev) {
+    const raw = await noCdnClient.fetch<T>(query, params, {
+      cache: 'no-store',
+    });
+    return applySanityCropsRecursive(raw);
+  }
+
   const activeClient = useCdn ? client : noCdnClient;
-  return activeClient.fetch<T>(query, params, {
+  const raw = await activeClient.fetch<T>(query, params, {
     next: {
       revalidate,
       tags,
     },
   });
+  return applySanityCropsRecursive(raw);
 }
 
 // =========================================================================
 // GROQ-SPØRRINGER
 // =========================================================================
 
-// Spørring for forsiden (siteSettings med utvalgt innhold i gridet)
+// Spørring for forsiden (henter primært fra Landing Page, med automatisk fallback til Site Settings)
 export const getFrontpageQuery = `
-*[_type == "siteSettings"][0] {
-  _updatedAt,
-  seo {
+{
+  "_updatedAt": coalesce(*[_type == "landingPage"][0]._updatedAt, *[_type == "siteSettings"][0]._updatedAt),
+  "seo": *[_type == "siteSettings"][0].seo {
     title,
     titleEn,
     description,
@@ -67,9 +79,12 @@ export const getFrontpageQuery = `
     "ogImageAlt": ogImage.alt,
     noIndex
   },
-  "defaultOgImage": defaultOgImage.asset->url,
-  "defaultOgImageAlt": defaultOgImage.alt,
-  featuredContent[] {
+  "defaultOgImage": *[_type == "siteSettings"][0].defaultOgImage.asset->url,
+  "defaultOgImageAlt": *[_type == "siteSettings"][0].defaultOgImage.alt,
+  "featuredContent": coalesce(
+    *[_type == "landingPage" && count(featuredContent) > 0][0].featuredContent,
+    *[_type == "siteSettings"][0].featuredContent
+  )[coalesce(item->trashed, @->trashed) != true] {
     ...coalesce(item->, @->) {
       _id,
       _type,
@@ -103,6 +118,7 @@ export const getFrontpageQuery = `
         "url": overrideImage.asset->url,
         "alt": coalesce(overrideImage.alt, item->coverImage.alt, @->coverImage.alt),
         "aspectRatio": overrideImage.asset->metadata.dimensions.aspectRatio,
+        "dimensions": overrideImage.asset->metadata.dimensions,
         "lqip": overrideImage.asset->metadata.lqip,
         "hotspot": overrideImage.hotspot,
         "crop": overrideImage.crop
@@ -111,6 +127,7 @@ export const getFrontpageQuery = `
         "url": coalesce(item->landingImage.asset->url, @->landingImage.asset->url),
         "alt": coalesce(item->landingImage.alt, @->landingImage.alt, item->coverImage.alt, @->coverImage.alt),
         "aspectRatio": coalesce(item->landingImage.asset->metadata.dimensions.aspectRatio, @->landingImage.asset->metadata.dimensions.aspectRatio),
+        "dimensions": coalesce(item->landingImage.asset->metadata.dimensions, @->landingImage.asset->metadata.dimensions),
         "lqip": coalesce(item->landingImage.asset->metadata.lqip, @->landingImage.asset->metadata.lqip),
         "hotspot": coalesce(item->landingImage.hotspot, @->landingImage.hotspot),
         "crop": coalesce(item->landingImage.crop, @->landingImage.crop)
@@ -119,6 +136,7 @@ export const getFrontpageQuery = `
         "url": coalesce(item->coverImage.asset->url, @->coverImage.asset->url),
         "alt": coalesce(item->coverImage.alt, @->coverImage.alt),
         "aspectRatio": coalesce(item->coverImage.asset->metadata.dimensions.aspectRatio, @->coverImage.asset->metadata.dimensions.aspectRatio),
+        "dimensions": coalesce(item->coverImage.asset->metadata.dimensions, @->coverImage.asset->metadata.dimensions),
         "lqip": coalesce(item->coverImage.asset->metadata.lqip, @->coverImage.asset->metadata.lqip),
         "hotspot": coalesce(item->coverImage.hotspot, @->coverImage.hotspot),
         "crop": coalesce(item->coverImage.crop, @->coverImage.crop)
@@ -127,9 +145,49 @@ export const getFrontpageQuery = `
         "url": coalesce(item->image.asset->url, @->image.asset->url),
         "alt": coalesce(item->image.alt, @->image.alt),
         "aspectRatio": coalesce(item->image.asset->metadata.dimensions.aspectRatio, @->image.asset->metadata.dimensions.aspectRatio),
+        "dimensions": coalesce(item->image.asset->metadata.dimensions, @->image.asset->metadata.dimensions),
         "lqip": coalesce(item->image.asset->metadata.lqip, @->image.asset->metadata.lqip),
         "hotspot": coalesce(item->image.hotspot, @->image.hotspot),
         "crop": coalesce(item->image.crop, @->image.crop)
+      }
+    ),
+    "mobileImage": select(
+      defined(overrideImage.asset) => null,
+      defined(coalesce(item->mobileCoverImage.asset, @->mobileCoverImage.asset)) => {
+        "url": coalesce(item->mobileCoverImage.asset->url, @->mobileCoverImage.asset->url),
+        "alt": coalesce(item->mobileCoverImage.alt, @->mobileCoverImage.alt),
+        "aspectRatio": coalesce(item->mobileCoverImage.asset->metadata.dimensions.aspectRatio, @->mobileCoverImage.asset->metadata.dimensions.aspectRatio),
+        "dimensions": coalesce(item->mobileCoverImage.asset->metadata.dimensions, @->mobileCoverImage.asset->metadata.dimensions),
+        "lqip": coalesce(item->mobileCoverImage.asset->metadata.lqip, @->mobileCoverImage.asset->metadata.lqip),
+        "hotspot": coalesce(item->mobileCoverImage.hotspot, @->mobileCoverImage.hotspot),
+        "crop": coalesce(item->mobileCoverImage.crop, @->mobileCoverImage.crop)
+      },
+      defined(coalesce(item->, @->).carouselMedia[defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0].asset) => coalesce(item->, @->).carouselMedia[defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0] {
+        "url": asset->url,
+        "alt": alt,
+        "aspectRatio": asset->metadata.dimensions.aspectRatio,
+        "dimensions": asset->metadata.dimensions,
+        "lqip": asset->metadata.lqip,
+        "hotspot": hotspot,
+        "crop": crop
+      },
+      defined(coalesce(item->, @->).contentBlocks[_type == "carouselBlock" && disabled != true].items[][defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0].asset) => coalesce(item->, @->).contentBlocks[_type == "carouselBlock" && disabled != true].items[][defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0] {
+        "url": asset->url,
+        "alt": alt,
+        "aspectRatio": asset->metadata.dimensions.aspectRatio,
+        "dimensions": asset->metadata.dimensions,
+        "lqip": asset->metadata.lqip,
+        "hotspot": hotspot,
+        "crop": crop
+      },
+      defined(coalesce(item->, @->).contentBlocks[_type == "imageBlock" && disabled != true && image.asset->metadata.dimensions.aspectRatio < 1][0].image.asset) => coalesce(item->, @->).contentBlocks[_type == "imageBlock" && disabled != true && image.asset->metadata.dimensions.aspectRatio < 1][0].image {
+        "url": asset->url,
+        "alt": alt,
+        "aspectRatio": asset->metadata.dimensions.aspectRatio,
+        "dimensions": asset->metadata.dimensions,
+        "lqip": asset->metadata.lqip,
+        "hotspot": hotspot,
+        "crop": crop
       }
     )
   }
@@ -138,7 +196,7 @@ export const getFrontpageQuery = `
 
 // Spørring for alle prosjekter (Work-siden)
 export const getProjectsQuery = `
-*[_type == "project" && hideFromOverview != true] | order(coalesce(completionYear, startYear) desc) {
+*[_type == "project" && trashed != true && hideFromOverview != true] | order(coalesce(completionYear, startYear) desc) {
   _id,
   _updatedAt,
   title,
@@ -170,14 +228,63 @@ export const getProjectsQuery = `
   "coverImage": coalesce(coverImage.asset->url, carouselMedia[_type == "image"][0].asset->url, carouselMedia[defined(asset)][0].asset->url, carouselMedia[_type == "carouselVideo"][0].poster.asset->url, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->url, contentBlocks[_type == "imageBlock"][0].image.asset->url, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->url),
   "coverImageLqip": coalesce(coverImage.asset->metadata.lqip, carouselMedia[_type == "image"][0].asset->metadata.lqip, carouselMedia[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.lqip, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.lqip),
   "coverImageAspectRatio": coalesce(coverImage.asset->metadata.dimensions.aspectRatio, carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio, carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.dimensions.aspectRatio),
+  "coverImageDimensions": coalesce(coverImage.asset->metadata.dimensions, carouselMedia[_type == "image"][0].asset->metadata.dimensions, carouselMedia[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.asset->metadata.dimensions),
   "coverImageHotspot": coalesce(coverImage.hotspot, carouselMedia[_type == "image"][0].hotspot, carouselMedia[defined(asset)][0].hotspot, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].hotspot, contentBlocks[_type == "imageBlock"][0].image.hotspot, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.hotspot),
-  "coverImageAlt": coalesce(coverImage.alt, carouselMedia[_type == "image"][0].alt, carouselMedia[defined(asset)][0].alt, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt, contentBlocks[_type == "imageBlock"][0].image.alt, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.alt)
+  "coverImageCrop": coalesce(coverImage.crop, carouselMedia[_type == "image"][0].crop, carouselMedia[defined(asset)][0].crop, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].crop, contentBlocks[_type == "imageBlock"][0].image.crop, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.crop),
+  "coverImageAlt": coalesce(coverImage.alt, carouselMedia[_type == "image"][0].alt, carouselMedia[defined(asset)][0].alt, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt, contentBlocks[_type == "imageBlock"][0].image.alt, contentBlocks[_type == "columnsBlock"][0].columns[_type == "columnImage"][0].image.alt),
+  "mobileCoverImage": select(
+    defined(mobileCoverImage.asset) => {
+      "url": mobileCoverImage.asset->url,
+      "alt": mobileCoverImage.alt,
+      "aspectRatio": mobileCoverImage.asset->metadata.dimensions.aspectRatio,
+      "dimensions": mobileCoverImage.asset->metadata.dimensions,
+      "lqip": mobileCoverImage.asset->metadata.lqip,
+      "hotspot": mobileCoverImage.hotspot,
+      "crop": mobileCoverImage.crop
+    },
+    defined(carouselMedia[defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0].asset) => carouselMedia[defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0] {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    },
+    defined(contentBlocks[_type == "carouselBlock" && disabled != true].items[][defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0].asset) => contentBlocks[_type == "carouselBlock" && disabled != true].items[][defined(asset) && asset->metadata.dimensions.aspectRatio < 1][0] {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    },
+    defined(contentBlocks[_type == "imageBlock" && disabled != true && image.asset->metadata.dimensions.aspectRatio < 1][0].image.asset) => contentBlocks[_type == "imageBlock" && disabled != true && image.asset->metadata.dimensions.aspectRatio < 1][0].image {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    },
+    defined(contentBlocks[_type == "columnsBlock" && disabled != true].columns[][_type == "columnImage" && image.asset->metadata.dimensions.aspectRatio < 1][0].image.asset) => contentBlocks[_type == "columnsBlock" && disabled != true].columns[][_type == "columnImage" && image.asset->metadata.dimensions.aspectRatio < 1][0].image {
+      "url": asset->url,
+      "alt": alt,
+      "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
+      "lqip": asset->metadata.lqip,
+      "hotspot": hotspot,
+      "crop": crop
+    }
+  )
 }
 `;
 
 // Spørring for et enkelt prosjekt basert på slug
 export const getProjectBySlugQuery = `
-*[_type == "project" && (slug.current == $slug || _id == $slug)][0] {
+*[_type == "project" && trashed != true && (slug.current == $slug || _id == $slug)][0] {
   _id,
   _updatedAt,
   title,
@@ -222,8 +329,10 @@ export const getProjectBySlugQuery = `
       caption,
       captionEn,
       "aspectRatio": coalesce(asset->metadata.dimensions.aspectRatio, null),
+      "dimensions": asset->metadata.dimensions,
       "lqip": asset->metadata.lqip,
       hotspot,
+      crop,
       "filename": asset->originalFilename
     },
     _type == "carouselVideo" => {
@@ -239,7 +348,9 @@ export const getProjectBySlugQuery = `
   "coverImage": coalesce(coverImage.asset->url, carouselMedia[_type == "image"][0].asset->url, carouselMedia[defined(asset)][0].asset->url, carouselMedia[_type == "carouselVideo"][0].poster.asset->url, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->url, contentBlocks[_type == "imageBlock"][0].image.asset->url),
   "coverImageLqip": coalesce(coverImage.asset->metadata.lqip, carouselMedia[_type == "image"][0].asset->metadata.lqip, carouselMedia[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.lqip, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.lqip),
   "coverImageAspectRatio": coalesce(coverImage.asset->metadata.dimensions.aspectRatio, carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio, carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions.aspectRatio, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions.aspectRatio),
+  "coverImageDimensions": coalesce(coverImage.asset->metadata.dimensions, carouselMedia[_type == "image"][0].asset->metadata.dimensions, carouselMedia[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].asset->metadata.dimensions, contentBlocks[_type == "imageBlock"][0].image.asset->metadata.dimensions),
   "coverImageHotspot": coalesce(coverImage.hotspot, carouselMedia[_type == "image"][0].hotspot, carouselMedia[defined(asset)][0].hotspot, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].hotspot, contentBlocks[_type == "imageBlock"][0].image.hotspot),
+  "coverImageCrop": coalesce(coverImage.crop, carouselMedia[_type == "image"][0].crop, carouselMedia[defined(asset)][0].crop, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].crop, contentBlocks[_type == "imageBlock"][0].image.crop),
   "coverImageAlt": coalesce(coverImage.alt, carouselMedia[_type == "image"][0].alt, carouselMedia[defined(asset)][0].alt, contentBlocks[_type == "carouselBlock"][0].items[defined(asset)][0].alt, contentBlocks[_type == "imageBlock"][0].image.alt),
   "coverImageFilename": coverImage.asset->originalFilename,
   gallery[] {
@@ -247,8 +358,10 @@ export const getProjectBySlugQuery = `
     alt,
     caption,
     "aspectRatio": asset->metadata.dimensions.aspectRatio,
+    "dimensions": asset->metadata.dimensions,
     "lqip": asset->metadata.lqip,
     hotspot,
+    crop,
     "filename": asset->originalFilename
   },
   body,
@@ -275,8 +388,10 @@ export const getProjectBySlugQuery = `
         captionEn,
         size,
         "aspectRatio": coalesce(asset->metadata.dimensions.aspectRatio, null),
+        "dimensions": asset->metadata.dimensions,
         "lqip": asset->metadata.lqip,
         hotspot,
+        crop,
         "filename": asset->originalFilename
       },
       _type == "carouselVideo" => {
@@ -295,7 +410,9 @@ export const getProjectBySlugQuery = `
     "imageFilename": image.asset->originalFilename,
     "imageLqip": image.asset->metadata.lqip,
     "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
+    "imageDimensions": image.asset->metadata.dimensions,
     "imageHotspot": image.hotspot,
+    "imageCrop": image.crop,
     "videoUrl": video.asset->url,
     title,
     titleEn,
@@ -304,8 +421,10 @@ export const getProjectBySlugQuery = `
       alt,
       caption,
       "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
       "lqip": asset->metadata.lqip,
       hotspot,
+      crop,
       "filename": asset->originalFilename
     },
     columnsCount,
@@ -325,11 +444,32 @@ export const getProjectBySlugQuery = `
       "imageFilename": image.asset->originalFilename,
       "imageLqip": image.asset->metadata.lqip,
       "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
+      "imageDimensions": image.asset->metadata.dimensions,
       "imageHotspot": image.hotspot,
+      "imageCrop": image.crop,
       "videoUrl": video.asset->url
+    },
+    _type == "newsBlock" => {
+      "newsItems": items[@->trashed != true]-> {
+        _id,
+        title,
+        titleEn,
+        "tag": coalesce(tag, category),
+        date,
+        link,
+        summary,
+        summaryEn,
+        "image": image.asset->url,
+        "imageAlt": image.alt,
+        "imageLqip": image.asset->metadata.lqip,
+        "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
+        "imageDimensions": image.asset->metadata.dimensions,
+        "imageHotspot": image.hotspot,
+        "imageCrop": image.crop
+      }
     }
   },
-  "relatedNews": *[_type == "news" && (
+  "relatedNews": *[_type == "news" && trashed != true && (
     _id in ^.relatedNews[]._ref ||
     "drafts." + _id in ^.relatedNews[]._ref ||
     references(^._id) ||
@@ -347,39 +487,48 @@ export const getProjectBySlugQuery = `
     summary,
     summaryEn,
     "image": image.asset->url,
+    "imageAlt": image.alt,
     "imageLqip": image.asset->metadata.lqip,
     "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
-    "imageHotspot": image.hotspot
+    "imageDimensions": image.asset->metadata.dimensions,
+    "imageHotspot": image.hotspot,
+    "imageCrop": image.crop
   }
 }
 `;
 
 // Spørring for oppsummering av alle prosjekter (for relaterte prosjekter nederst)
 export const getAllProjectsSummaryQuery = `
-*[_type == "project" && hideFromOverview != true && (defined(coverImage.asset) || count(carouselMedia) > 0)] | order(_createdAt desc) {
+*[_type == "project" && trashed != true && hideFromOverview != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0)] | order(coalesce(completionYear, startYear) desc, _createdAt desc) {
   _id,
   title,
   titleEn,
   "slug": slug.current,
+  category,
+  team,
+  client,
+  contractor,
   use,
   type,
   "coverImage": coalesce(coverImage.asset->url, carouselMedia[_type == "image"][0].asset->url, carouselMedia[defined(asset)][0].asset->url, carouselMedia[_type == "carouselVideo"][0].poster.asset->url),
   "coverImageLqip": coalesce(coverImage.asset->metadata.lqip, carouselMedia[_type == "image"][0].asset->metadata.lqip, carouselMedia[defined(asset)][0].asset->metadata.lqip),
   "coverImageAspectRatio": coalesce(coverImage.asset->metadata.dimensions.aspectRatio, carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio, carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio),
-  "coverImageHotspot": coalesce(coverImage.hotspot, carouselMedia[_type == "image"][0].hotspot, carouselMedia[defined(asset)][0].hotspot)
+  "coverImageDimensions": coalesce(coverImage.asset->metadata.dimensions, carouselMedia[_type == "image"][0].asset->metadata.dimensions, carouselMedia[defined(asset)][0].asset->metadata.dimensions),
+  "coverImageHotspot": coalesce(coverImage.hotspot, carouselMedia[_type == "image"][0].hotspot, carouselMedia[defined(asset)][0].hotspot),
+  "coverImageCrop": coalesce(coverImage.crop, carouselMedia[_type == "image"][0].crop, carouselMedia[defined(asset)][0].crop)
 }
 `;
 
 // Spørring for alle prosjekt-slugs med prosjektside (for forhåndsgenerering)
 export const getAllProjectSlugsQuery = `
-*[_type == "project" && hideFromOverview != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0)] {
+*[_type == "project" && trashed != true && hideFromOverview != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0)] {
   "slug": slug.current
 }
 `;
 
 // Spørring for nyheter
 export const getNewsQuery = `
-*[_type == "news"] | order(date desc) {
+*[_type == "news" && trashed != true] | order(date desc) {
   _id,
   _updatedAt,
   title,
@@ -390,9 +539,12 @@ export const getNewsQuery = `
   date,
   link,
   "image": image.asset->url,
+  "imageAlt": image.alt,
   "imageLqip": image.asset->metadata.lqip,
   "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
-  "imageHotspot": image.hotspot
+  "imageDimensions": image.asset->metadata.dimensions,
+  "imageHotspot": image.hotspot,
+  "imageCrop": image.crop
 }
 `;
 
@@ -418,6 +570,7 @@ export const getStudioQuery = `
   contentBlocks[] {
     _key,
     _type,
+    disabled,
     text,
     textEn,
     title,
@@ -429,14 +582,20 @@ export const getStudioQuery = `
     "imageAlt": image.alt,
     "imageLqip": image.asset->metadata.lqip,
     "imageAspectRatio": image.asset->metadata.dimensions.aspectRatio,
+    "imageDimensions": image.asset->metadata.dimensions,
     "imageHotspot": image.hotspot,
+    "imageCrop": image.crop,
     "videoUrl": video.asset->url,
     images[] {
       "url": asset->url,
+      alt,
       caption,
+      captionEn,
       "aspectRatio": asset->metadata.dimensions.aspectRatio,
+      "dimensions": asset->metadata.dimensions,
       "lqip": asset->metadata.lqip,
-      hotspot
+      hotspot,
+      crop
     },
     members[] {
       name
@@ -462,7 +621,7 @@ export const getApplicationsQuery = `
 
 // Spørring for fotografer og visualiseringer fra prosjekter til Imprint & Credits
 export const getProjectCreditsQuery = `
-*[_type == "project" && (
+*[_type == "project" && trashed != true && (
   (defined(photographer) && photographer != "") ||
   (defined(renderingFirm) && renderingFirm != "")
 )] | order(title asc) {
@@ -480,18 +639,25 @@ export const getSiteSettingsQuery = `
 {
   "settings": *[_type == "siteSettings"][0] {
     _updatedAt,
-    showGridOverlay,
     tagTranslations[] {
       no,
       en
     },
     studioName,
     address,
+    orgNumber,
     contactEmail,
     contactPhone,
     instagram,
+    linkedin,
+    spotify,
     "defaultOgImage": coalesce(
       defaultOgImage.asset->url,
+      *[_type == "landingPage"][0].featuredContent[0].overrideImage.asset->url,
+      *[_type == "landingPage"][0].featuredContent[0].item->landingImage.asset->url,
+      *[_type == "landingPage"][0].featuredContent[0].item->coverImage.asset->url,
+      *[_type == "landingPage"][0].featuredContent[0]->landingImage.asset->url,
+      *[_type == "landingPage"][0].featuredContent[0]->coverImage.asset->url,
       featuredContent[0].overrideImage.asset->url,
       featuredContent[0].item->landingImage.asset->url,
       featuredContent[0].item->coverImage.asset->url,
@@ -511,21 +677,21 @@ export const getSiteSettingsQuery = `
     "teamItems": contentBlocks[_type == "teamBlock"][0].items,
     "teamMembers": contentBlocks[_type == "teamBlock"][0].members[].name
   },
-  "projectLocations": array::unique(*[_type == "project" && hideFromOverview != true && defined(location) && location != ""].location),
-  "projectCountries": array::unique(*[_type == "project" && hideFromOverview != true && defined(country) && country != ""].country),
-  "projectTypes": array::unique(*[_type == "project" && hideFromOverview != true && defined(type)].type[]),
-  "projectUses": array::unique(*[_type == "project" && hideFromOverview != true && defined(use)].use[])
+  "projectLocations": array::unique(*[_type == "project" && trashed != true && hideFromOverview != true && defined(location) && location != ""].location),
+  "projectCountries": array::unique(*[_type == "project" && trashed != true && hideFromOverview != true && defined(country) && country != ""].country),
+  "projectTypes": array::unique(*[_type == "project" && trashed != true && hideFromOverview != true && defined(type)].type[]),
+  "projectUses": array::unique(*[_type == "project" && trashed != true && hideFromOverview != true && defined(use)].use[])
 }
 `;
 
 // Sitemap-spørring med reelle oppdateringsdatoer og prosjektbilder for Google Image Sitemap
 export const getSitemapDataQuery = `
 {
-  "siteUpdatedAt": *[_type == "siteSettings"][0]._updatedAt,
+  "siteUpdatedAt": coalesce(*[_type == "landingPage"][0]._updatedAt, *[_type == "siteSettings"][0]._updatedAt),
   "studioUpdatedAt": *[_type == "studio"][0]._updatedAt,
-  "latestNewsUpdatedAt": *[_type == "news"] | order(_updatedAt desc)[0]._updatedAt,
-  "latestProjectUpdatedAt": *[_type == "project" && hideFromOverview != true] | order(_updatedAt desc)[0]._updatedAt,
-  "projects": *[_type == "project" && hideFromOverview != true && seo.noIndex != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0)] {
+  "latestNewsUpdatedAt": *[_type == "news" && trashed != true] | order(_updatedAt desc)[0]._updatedAt,
+  "latestProjectUpdatedAt": *[_type == "project" && trashed != true && hideFromOverview != true] | order(_updatedAt desc)[0]._updatedAt,
+  "projects": *[_type == "project" && trashed != true && hideFromOverview != true && seo.noIndex != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0)] {
     "slug": slug.current,
     _updatedAt,
     "images": [
@@ -541,8 +707,11 @@ export const getSitemapDataQuery = `
 // REQUEST-DEDUPLISERTE SERVER-HENTER (React.cache)
 // =========================================================================
 
+const DEFAULT_LINKEDIN_URL = 'https://no.linkedin.com/company/studio-tenev';
+const DEFAULT_SPOTIFY_URL =
+  'https://open.spotify.com/playlist/4DvLThK3OudzHCbdONydOL?si=241c0cf23b3b4437';
+
 export interface NormalizedSiteSettings {
-  showGridOverlay?: boolean;
   tagTranslations?: { no?: string; en?: string }[];
   studioName?: string;
   address?: string;
@@ -550,6 +719,8 @@ export interface NormalizedSiteSettings {
   contactEmail?: string;
   contactPhone?: string;
   instagram?: string;
+  linkedin?: string;
+  spotify?: string;
   defaultOgImage?: string;
   defaultOgImageAlt?: string;
   teamItems?: string[];
@@ -562,13 +733,15 @@ export interface NormalizedSiteSettings {
 
 interface RawSiteSettingsPayload {
   settings?: {
-    showGridOverlay?: boolean;
     tagTranslations?: { no?: string; en?: string }[];
     studioName?: string;
     address?: string;
+    orgNumber?: string;
     contactEmail?: string;
     contactPhone?: string;
     instagram?: string;
+    linkedin?: string;
+    spotify?: string;
     defaultOgImage?: string;
     defaultOgImageAlt?: string;
   } | null;
@@ -591,20 +764,32 @@ interface RawSiteSettingsPayload {
 export const getSiteSettings = cache(async (): Promise<NormalizedSiteSettings | null> => {
   const raw = await sanityFetch<RawSiteSettingsPayload>({
     query: getSiteSettingsQuery,
-    tags: ['siteSettings', 'studio', 'project'],
+    tags: ['siteSettings', 'landingPage', 'studio', 'project'],
   }).catch(() => null);
 
   if (!raw) return null;
 
+  const hasMigratedContactSettings = Boolean(
+    raw.settings?.studioName ||
+      raw.settings?.address ||
+      raw.settings?.orgNumber ||
+      raw.settings?.contactEmail ||
+      raw.settings?.contactPhone ||
+      raw.settings?.instagram ||
+      raw.settings?.linkedin ||
+      raw.settings?.spotify
+  );
+
   return {
-    showGridOverlay: raw.settings?.showGridOverlay,
     tagTranslations: raw.settings?.tagTranslations,
-    studioName: raw.studio?.studioName || raw.settings?.studioName,
-    address: raw.studio?.address || raw.settings?.address,
-    orgNumber: raw.studio?.orgNumber,
-    contactEmail: raw.studio?.contactEmail || raw.settings?.contactEmail,
-    contactPhone: raw.studio?.contactPhone || raw.settings?.contactPhone,
-    instagram: raw.studio?.instagram || raw.settings?.instagram,
+    studioName: raw.settings?.studioName || raw.studio?.studioName,
+    address: raw.settings?.address || raw.studio?.address,
+    orgNumber: raw.settings?.orgNumber || raw.studio?.orgNumber,
+    contactEmail: raw.settings?.contactEmail || raw.studio?.contactEmail,
+    contactPhone: raw.settings?.contactPhone || raw.studio?.contactPhone,
+    instagram: raw.settings?.instagram || raw.studio?.instagram,
+    linkedin: raw.settings?.linkedin || (hasMigratedContactSettings ? undefined : DEFAULT_LINKEDIN_URL),
+    spotify: raw.settings?.spotify || (hasMigratedContactSettings ? undefined : DEFAULT_SPOTIFY_URL),
     defaultOgImage: raw.settings?.defaultOgImage,
     defaultOgImageAlt: raw.settings?.defaultOgImageAlt,
     teamItems: raw.studio?.teamItems,
@@ -619,7 +804,7 @@ export const getSiteSettings = cache(async (): Promise<NormalizedSiteSettings | 
 export const getFrontpageData = cache(async <T = Record<string, unknown>>(): Promise<T | null> => {
   return sanityFetch<T>({
     query: getFrontpageQuery,
-    tags: ['siteSettings', 'project', 'news'],
+    tags: ['landingPage', 'siteSettings', 'project', 'news'],
   }).catch(() => null);
 });
 

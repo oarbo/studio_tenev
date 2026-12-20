@@ -15,6 +15,7 @@ export interface ProjectCreditItem {
 interface ImprintContentProps {
   studioName?: string;
   address?: string;
+  orgNumber?: string;
   contactEmail?: string;
   credits?: (ProjectCreditItem | string)[];
 }
@@ -22,6 +23,7 @@ interface ImprintContentProps {
 export default function ImprintContent({
   studioName = 'Studio Tenev AS',
   address = 'Strandgaten 86, 5004 Bergen',
+  orgNumber = '932 534 134 MVA',
   contactEmail = 'hello@studiotenev.com',
   credits = [],
 }: ImprintContentProps) {
@@ -190,13 +192,13 @@ export default function ImprintContent({
                   <>
                     {studioName}, registered in Norway<br />
                     Registered office: {formattedAddress}<br />
-                    Organisation number <span className="whitespace-nowrap">932 534 134 MVA</span>
+                    Organisation number <span className="whitespace-nowrap">{orgNumber}</span>
                   </>
                 ) : (
                   <>
                     {studioName}, registrert i Foretaksregisteret<br />
                     Forretningsadresse: {formattedAddress}<br />
-                    Organisasjonsnummer <span className="whitespace-nowrap">932 534 134 MVA</span>
+                    Organisasjonsnummer <span className="whitespace-nowrap">{orgNumber}</span>
                   </>
                 )}
               </div>

@@ -1,43 +1,66 @@
 import { defineField, defineType } from 'sanity';
+import { BilingualField, TranslateStringInput, TranslateTextInput } from '../components/TranslateInputs';
+import { SeoObjectInput } from '../components/SeoGuide';
 
 export const seoType = defineType({
   name: 'seo',
   title: 'SEO & Deling (Valgfritt)',
   type: 'object',
-  options: {
-    collapsible: true,
-    collapsed: true,
+  components: {
+    input: SeoObjectInput,
   },
+  fieldsets: [
+    {
+      name: 'titleGroup',
+      title: 'SEO-tittel (anbefalt 50–60 tegn)',
+      description: 'Overstyrer standard <title> i Google og nettleserfanen. La stå tomt for automatisk tittel.',
+      options: { columns: 2 },
+    },
+    {
+      name: 'descriptionGroup',
+      title: 'Metabeskrivelse (anbefalt 140–155 tegn)',
+      description: 'Overstyrer standard beskrivelse i søkeresultater. La stå tomt for automatisk utdrag.',
+      options: { columns: 2 },
+    },
+  ],
   fields: [
     defineField({
       name: 'title',
-      title: 'SEO-tittel (Norsk)',
-      description: 'Overstyrer standard <title> på norsk (anbefalt 50–60 tegn).',
+      title: 'Norsk',
       type: 'string',
-      validation: (Rule) => Rule.max(70).warning('Hold SEO-tittelen under 60–70 tegn for best visning i Google.'),
+      fieldset: 'titleGroup',
+      components: { field: BilingualField, input: TranslateStringInput },
+      validation: (Rule) =>
+        Rule.max(70).warning('Hold SEO-tittelen under 60–70 tegn for best visning i Google.'),
     }),
     defineField({
       name: 'titleEn',
-      title: 'SEO Title (English)',
-      description: 'Overrides default English <title> (recommended 50–60 chars).',
+      title: 'Engelsk',
       type: 'string',
-      validation: (Rule) => Rule.max(70).warning('Keep SEO title under 60–70 characters.'),
+      fieldset: 'titleGroup',
+      components: { field: BilingualField, input: TranslateStringInput },
+      validation: (Rule) =>
+        Rule.max(70).warning('Hold SEO-tittelen under 60–70 tegn for best visning i Google.'),
     }),
     defineField({
       name: 'description',
-      title: 'Metabeskrivelse (Norsk)',
-      description: 'Overstyrer standard meta description på norsk (anbefalt 140–155 tegn).',
+      title: 'Norsk',
       type: 'text',
       rows: 3,
-      validation: (Rule) => Rule.max(165).warning('Hold metabeskrivelsen under 155–160 tegn.'),
+      fieldset: 'descriptionGroup',
+      components: { field: BilingualField, input: TranslateTextInput },
+      validation: (Rule) =>
+        Rule.max(165).warning('Hold metabeskrivelsen under 155–160 tegn for best visning i Google.'),
     }),
     defineField({
       name: 'descriptionEn',
-      title: 'Meta Description (English)',
-      description: 'Overrides default English meta description (recommended 140–155 chars).',
+      title: 'Engelsk',
       type: 'text',
       rows: 3,
-      validation: (Rule) => Rule.max(165).warning('Keep meta description under 155–160 characters.'),
+      fieldset: 'descriptionGroup',
+      components: { field: BilingualField, input: TranslateTextInput },
+      validation: (Rule) =>
+        Rule.max(165).warning('Hold metabeskrivelsen under 155–160 tegn for best visning i Google.'),
     }),
     defineField({
       name: 'ogImage',
@@ -48,7 +71,7 @@ export const seoType = defineType({
       fields: [
         defineField({
           name: 'alt',
-          title: 'Alternativ tekst',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
           type: 'string',
         }),
       ],

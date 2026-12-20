@@ -6,6 +6,7 @@ import SanityImage, { SanityHotspot } from './SanityImage';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { renderTypography } from '@/utils/typography';
+import { withSanityImageParams } from '@/utils/sanityImage';
 
 export interface GridItemRef {
   _id: string;
@@ -25,6 +26,13 @@ export interface GridItemRef {
     lqip?: string;
     hotspot?: SanityHotspot;
   };
+  mobileImage?: {
+    url: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  } | null;
   videoUrl?: string;
   body?: TypedObject | TypedObject[];
   gallery?: { url: string; alt?: string }[];
@@ -94,7 +102,7 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
         const gridClass = getGridClasses(index, aspectRatio);
         const isFirstItem = index === 0;
         const posterUrl = item.image?.url
-          ? `${item.image.url}?w=1200&auto=format&q=75`
+          ? withSanityImageParams(item.image.url, { w: 1200, auto: 'format', q: 75 })
           : undefined;
         const altText = item.image?.alt || displayTitle;
 
@@ -126,20 +134,59 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
                     </video>
                   </div>
                 ) : item.image?.url ? (
-                  <div className="relative w-full overflow-hidden bg-gray-50" style={{ aspectRatio }}>
-                    <SanityImage
-                      src={item.image.url}
-                      alt={altText}
-                      width={imgWidth}
-                      height={imgHeight}
-                      lqip={item.image.lqip}
-                      hotspot={item.image.hotspot}
-                      loading={isFirstItem ? 'eager' : 'lazy'}
-                      fetchPriority={isFirstItem ? 'high' : undefined}
-                      className="absolute inset-0 w-full h-full object-cover"
-                      sizes="(max-width: 768px) 100vw, 60vw"
-                    />
-                  </div>
+                  item.mobileImage?.url && item.mobileImage.url !== item.image.url ? (
+                    <>
+                      <div
+                        className="md:hidden relative w-full overflow-hidden bg-gray-50"
+                        style={{ aspectRatio: item.mobileImage.aspectRatio || 0.75 }}
+                      >
+                        <SanityImage
+                          src={item.mobileImage.url}
+                          alt={item.mobileImage.alt || altText}
+                          width={imgWidth}
+                          height={Math.round(imgWidth / (item.mobileImage.aspectRatio || 0.75))}
+                          lqip={item.mobileImage.lqip}
+                          hotspot={item.mobileImage.hotspot}
+                          loading={isFirstItem ? 'eager' : 'lazy'}
+                          fetchPriority={isFirstItem ? 'high' : undefined}
+                          className="absolute inset-0 w-full h-full object-cover"
+                          sizes="100vw"
+                        />
+                      </div>
+                      <div
+                        className="hidden md:block relative w-full overflow-hidden bg-gray-50"
+                        style={{ aspectRatio }}
+                      >
+                        <SanityImage
+                          src={item.image.url}
+                          alt={altText}
+                          width={imgWidth}
+                          height={imgHeight}
+                          lqip={item.image.lqip}
+                          hotspot={item.image.hotspot}
+                          loading={isFirstItem ? 'eager' : 'lazy'}
+                          fetchPriority={isFirstItem ? 'high' : undefined}
+                          className="absolute inset-0 w-full h-full object-cover"
+                          sizes="60vw"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="relative w-full overflow-hidden bg-gray-50" style={{ aspectRatio }}>
+                      <SanityImage
+                        src={item.image.url}
+                        alt={altText}
+                        width={imgWidth}
+                        height={imgHeight}
+                        lqip={item.image.lqip}
+                        hotspot={item.image.hotspot}
+                        loading={isFirstItem ? 'eager' : 'lazy'}
+                        fetchPriority={isFirstItem ? 'high' : undefined}
+                        className="absolute inset-0 w-full h-full object-cover"
+                        sizes="(max-width: 768px) 100vw, 60vw"
+                      />
+                    </div>
+                  )
                 ) : null}
 
                 {/* Text Layer (Below Image) */}

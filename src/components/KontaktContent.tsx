@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import ContactForm from '@/components/ContactForm';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { renderTypography } from '@/utils/typography';
 
 export default function KontaktContent() {
   const { locale } = useLanguage();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const isEn = locale === 'en';
+  const lang = isEn ? 'en-GB' : 'nb';
 
   return (
     <div className="w-full px-side-padding pt-content-top mb-[calc(7*var(--fm))] md:mb-42">
@@ -20,9 +22,12 @@ export default function KontaktContent() {
                   {isEn ? 'Thank you for reaching out' : 'Takk for din henvendelse'}
                 </h1>
                 <p className="mb-6">
-                  {isEn
-                    ? 'We have received your message and will get back to you as soon as possible to discuss your project.'
-                    : 'Vi har mottatt meldingen din og vil ta kontakt så snart som mulig for å diskutere prosjektet.'}
+                  {renderTypography(
+                    isEn
+                      ? 'We have received your message and will get back to you as soon as possible to discuss your project.'
+                      : 'Vi har mottatt meldingen din og vil ta kontakt så snart som mulig for å diskutere prosjektet.',
+                    lang
+                  )}
                 </p>
                 <div>
                   <button
@@ -42,9 +47,12 @@ export default function KontaktContent() {
 
                 <div className="mb-[calc(2*var(--fm))]">
                   <p>
-                    {isEn
-                      ? 'Tell us about your plans – we are happy to arrange a site visit or invite you to our office to explore the possibilities for your project.'
-                      : 'Fortell oss om planene dine – vi kommer gjerne på en uforpliktende befaring eller inviterer til et møte på kontoret for å se på mulighetene for ditt prosjekt.'}
+                    {renderTypography(
+                      isEn
+                        ? 'Tell us about your plans – we are happy to arrange a site visit or invite you to our office to explore the possibilities for your project.'
+                        : 'Fortell oss om planene dine – vi kommer gjerne på en uforpliktende befaring eller inviterer til et møte på kontoret for å se på mulighetene for ditt prosjekt.',
+                      lang
+                    )}
                   </p>
                 </div>
 

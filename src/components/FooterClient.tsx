@@ -6,27 +6,25 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import FooterBackToTop from './FooterBackToTop';
 import LanguageSwitcher from './LanguageSwitcher';
 
-const SPOTIFY_URL =
-  'https://open.spotify.com/playlist/4DvLThK3OudzHCbdONydOL?si=241c0cf23b3b4437';
-const LINKEDIN_URL = 'https://no.linkedin.com/company/studio-tenev';
-
 interface FooterClientProps {
   instagram?: string;
+  linkedin?: string;
+  spotify?: string;
   studioName?: string;
   address?: string;
   contactEmail?: string;
   phone?: string;
-  phoneHref?: string;
   currentYear: number;
 }
 
 export default function FooterClient({
   instagram,
+  linkedin,
+  spotify,
   studioName = 'Studio Tenev',
   address,
   contactEmail = 'hello@studiotenev.com',
   phone = '+47 950 40 910',
-  phoneHref = 'tel:+4795040910',
   currentYear,
 }: FooterClientProps) {
   const { localePath, t } = useLanguage();
@@ -54,47 +52,39 @@ export default function FooterClient({
           </a>
         </li>
       )}
-      <li>
-        <a
-          href={SPOTIFY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:opacity-70 transition-opacity"
-        >
-          Spotify
-        </a>
-      </li>
-      <li>
-        <a
-          href={LINKEDIN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:opacity-70 transition-opacity"
-        >
-          LinkedIn
-        </a>
-      </li>
+      {spotify && (
+        <li>
+          <a
+            href={spotify}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:opacity-70 transition-opacity"
+          >
+            Spotify
+          </a>
+        </li>
+      )}
+      {linkedin && (
+        <li>
+          <a
+            href={linkedin}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:opacity-70 transition-opacity"
+          >
+            LinkedIn
+          </a>
+        </li>
+      )}
     </ul>
   );
 
-  const renderContactLinks = (includeCopyright = true) => (
+  // NOTE: Email and phone in the footer must NEVER be clickable links (mailto:/tel:)
+  // unless explicitly requested by the user.
+  const renderContactInfo = (includeCopyright = true) => (
     <ul className="flex flex-col gap-0">
-      <li className="whitespace-nowrap">
-        <a
-          href={`mailto:${contactEmail}`}
-          className="hover:opacity-70 transition-opacity whitespace-nowrap"
-        >
-          {contactEmail}
-        </a>
-      </li>
-      <li className="whitespace-nowrap">
-        <a
-          href={phoneHref}
-          className="hover:opacity-70 transition-opacity whitespace-nowrap tabular-nums"
-        >
-          {phone}
-        </a>
-      </li>
+      <li className="whitespace-nowrap">{contactEmail}</li>
+      <li className="whitespace-nowrap tabular-nums">{phone}</li>
       {includeCopyright && (
         <li className="mt-[1.4em] whitespace-nowrap">
           &copy; {studioName} {currentYear}
@@ -116,15 +106,12 @@ export default function FooterClient({
           </div>
           <div className="h-[var(--fm)]" aria-hidden="true" />
           {renderInfoLinks()}
-          <div className="mt-[var(--fm)]">
-            <LanguageSwitcher />
-          </div>
         </div>
 
         {/* Kolonne 2: Starter på linje 3 (flukter med Imprint & Privacy policy) */}
         <div className="flex flex-col">
           <div className="h-[var(--fm-2)]" aria-hidden="true" />
-          {renderContactLinks(false)}
+          {renderContactInfo(false)}
           <div className="h-[var(--fm-2)]" aria-hidden="true" />
           <div className="whitespace-nowrap">
             &copy; {studioName} {currentYear}
@@ -142,7 +129,7 @@ export default function FooterClient({
 
         <div className="col-start-1 col-span-5">{renderInfoLinks()}</div>
 
-        <div className="col-start-6 col-span-4">{renderContactLinks(true)}</div>
+        <div className="col-start-6 col-span-4">{renderContactInfo(true)}</div>
 
         <div className="col-start-10 col-span-3 flex flex-col items-end">
           <LanguageSwitcher />
@@ -190,7 +177,7 @@ export default function FooterClient({
               <h2 className="mb-[0.7em] font-normal text-[1em] leading-(--line-height)">
                 {t('contact')}
               </h2>
-              {renderContactLinks(true)}
+              {renderContactInfo(true)}
             </div>
 
             {/* Language & Logo */}

@@ -2,14 +2,59 @@ import React from 'react';
 import type { PortableTextBlock } from '@portabletext/types';
 import { toBritishEnglish } from './britishEnglish';
 
+const TYPOGRAPHY_TOKEN_REGEX = /(\p{Lu}{2,}|(?<![\p{L}\p{N}])\p{L}*\p{Lu}[\p{L}\p{N}’']{3,})/gu;
+const CAPS_TOKEN_REGEX = /^\p{Lu}{2,}$/u;
+const CAPITALIZED_WORD_REGEX = /^\p{L}*\p{Lu}[\p{L}\p{N}’']{3,}$/u;
+const TRAILING_WORD_REGEX = /^(.*[\s\u00A0])([\p{L}\p{N}’']{4,})([^\p{L}\p{N}]*)$/u;
+
+interface TypographySegment {
+  text: string;
+  mark: 'caps' | 'noHyphens' | null;
+}
+
+function splitTypographySegments(text: string, protectLastWord: boolean): TypographySegment[] {
+  const rawParts = text.split(TYPOGRAPHY_TOKEN_REGEX).filter(Boolean);
+  const segments: TypographySegment[] = rawParts.map((part) => {
+    if (CAPS_TOKEN_REGEX.test(part)) {
+      return { text: part, mark: 'caps' };
+    }
+    if (CAPITALIZED_WORD_REGEX.test(part)) {
+      return { text: part, mark: 'noHyphens' };
+    }
+    return { text: part, mark: null };
+  });
+
+  // Beskytt alltid det siste ordet i et avsnitt mot orddeling (Safari ignorerer hyphenate-limit-last)
+  if (protectLastWord && segments.length > 0) {
+    const lastIdx = segments.length - 1;
+    const lastSeg = segments[lastIdx];
+    if (lastSeg.mark === null) {
+      const match = lastSeg.text.match(TRAILING_WORD_REGEX);
+      if (match) {
+        const [, before, word, trailing] = match;
+        const replacement: TypographySegment[] = [];
+        if (before) replacement.push({ text: before, mark: null });
+        replacement.push({ text: word, mark: 'noHyphens' });
+        if (trailing) replacement.push({ text: trailing, mark: null });
+        segments.splice(lastIdx, 1, ...replacement);
+      }
+    }
+  }
+
+  return segments;
+}
+
 /**
- * Standardkomponenter for PortableText for å støtte typografisk formatering,
- * inkludert 20 unit tracking (0.02em) på 2+ CAPS (f.eks. PLATÅ, GDPR, MNAL).
+ * Standardkomponenter for PortableText for å støtte typografisk formatering:
+ * - 20 unit tracking (0.02em) + ingen orddeling på 2+ CAPS (f.eks. PLATÅ, GDPR, MNAL)
+ * - Ingen automatisk orddeling på ord med stor forbokstav, egennavn og siste ord i avsnitt
  */
 export const portableTextComponents = {
   marks: {
     caps: ({ children }: { children?: React.ReactNode }) =>
-      React.createElement('span', { className: 'tracking-[0.02em]' }, children),
+      React.createElement('span', { className: 'tracking-[0.02em] no-hyphens' }, children),
+    noHyphens: ({ children }: { children?: React.ReactNode }) =>
+      React.createElement('span', { className: 'no-hyphens' }, children),
   },
 };
 
@@ -93,27 +138,35 @@ export function formatTypography(text: string, lang?: string): string {
 }
 
 /**
- * Rendrer formatert typografi som React-noder med 20 unit tracking (0.02em)
- * på alle sekvenser av 2 eller flere store bokstaver (CAPS/akronymer som PLATÅ, GDPR, MNAL).
+ * Rendrer formatert typografi som React-noder med:
+ * - 20 unit tracking (0.02em) og ingen orddeling på 2+ CAPS (PLATÅ, GDPR, MNAL)
+ * - Ingen automatisk orddeling på ord med stor forbokstav, egennavn og siste ord i avsnitt
  */
 export function renderTypography(text?: string | null, lang?: string): React.ReactNode {
   if (!text || typeof text !== 'string') return null;
 
   const formatted = formatTypography(text, lang);
-  const parts = formatted.split(/([A-ZÆØÅ]{2,})/g);
-  if (parts.length <= 1) return formatted;
+  const segments = splitTypographySegments(formatted, true);
+  if (segments.length === 1 && segments[0].mark === null) return formatted;
 
-  return parts.map((part, i) => {
-    if (/^[A-ZÆØÅ]{2,}$/.test(part)) {
-      return React.createElement('span', { key: i, className: 'tracking-[0.02em]' }, part);
+  return segments.map((seg, i) => {
+    if (seg.mark === 'caps') {
+      return React.createElement(
+        'span',
+        { key: i, className: 'tracking-[0.02em] no-hyphens' },
+        seg.text
+      );
     }
-    return part;
+    if (seg.mark === 'noHyphens') {
+      return React.createElement('span', { key: i, className: 'no-hyphens' }, seg.text);
+    }
+    return seg.text;
   });
 }
 
 /**
- * Formaterer alle tekst-spans inne i Sanity PortableText-blokker med harde mellomrom
- * og 20 unit tracking (0.02em) på alle sekvenser av 2+ CAPS (f.eks. PLATÅ, GDPR, MNAL).
+ * Formaterer alle tekst-spans inne i Sanity PortableText-blokker med harde mellomrom,
+ * 20 unit tracking (0.02em) på 2+ CAPS og orddelingsvern på egennavn, stor forbokstav og siste ord.
  */
 export function formatPortableText<T extends PortableTextBlock>(blocks?: T[], lang?: string): T[] | undefined {
   if (!Array.isArray(blocks)) return blocks;
@@ -123,24 +176,29 @@ export function formatPortableText<T extends PortableTextBlock>(blocks?: T[], la
       return block;
     }
 
+    let lastTextChildIdx = -1;
+    block.children.forEach((child, idx) => {
+      if (typeof child?.text === 'string' && child.text.trim().length > 0) {
+        lastTextChildIdx = idx;
+      }
+    });
+
     const newChildren: typeof block.children = [];
 
     block.children.forEach((child, childIdx) => {
       if (typeof child?.text === 'string') {
         const formatted = formatTypography(child.text, lang);
-        const parts = formatted.split(/([A-ZÆØÅ]{2,})/g);
+        const segments = splitTypographySegments(formatted, childIdx === lastTextChildIdx);
 
-        if (parts.length > 1) {
-          parts.forEach((part, partIdx) => {
-            if (!part) return;
-            const isCaps = /^[A-ZÆØÅ]{2,}$/.test(part);
-            const marks = isCaps
-              ? [...(child.marks || []), 'caps']
-              : (child.marks || []);
+        if (segments.length > 1 || (segments.length === 1 && segments[0].mark !== null)) {
+          segments.forEach((seg, partIdx) => {
+            if (!seg.text) return;
+            const baseMarks = child.marks || [];
+            const marks = seg.mark ? [...baseMarks, seg.mark] : baseMarks;
             newChildren.push({
               ...child,
               _key: `${child._key || childIdx}-${partIdx}`,
-              text: part,
+              text: seg.text,
               marks,
             });
           });

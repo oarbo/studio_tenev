@@ -12,6 +12,11 @@ import {structureTool} from 'sanity/structure'
 import {apiVersion, dataset, projectId} from './src/sanity/env'
 import {schema} from './src/sanity/schemaTypes'
 import {structure} from './src/sanity/structure'
+import StudioFormInput from './src/sanity/components/StudioFormInput'
+import {
+  resolveTrashDocumentActions,
+  resolveTrashDocumentBadges,
+} from './src/sanity/actions/trashActions'
 
 export default defineConfig({
   basePath: '/admin',
@@ -19,6 +24,15 @@ export default defineConfig({
   dataset,
   // Add and edit the content schema in the './sanity/schemaTypes' folder
   schema,
+  document: {
+    actions: resolveTrashDocumentActions,
+    badges: resolveTrashDocumentBadges,
+  },
+  form: {
+    components: {
+      input: StudioFormInput,
+    },
+  },
   plugins: [
     structureTool({structure}),
     // Vision is for querying with GROQ from inside the Studio

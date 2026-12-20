@@ -6,7 +6,6 @@ import SanityImage, { SanityHotspot } from '@/components/SanityImage';
 import ProjectSlideshow, { SlideshowImage } from '@/components/ProjectSlideshow';
 import ProjectMediaCarousel, { ProjectMediaSlide } from '@/components/ProjectMediaCarousel';
 import NewsList, { ExpandingListItem } from '@/components/NewsList';
-import ProjectMetadataBlock from '@/components/ProjectMetadataBlock';
 import ProjectDetailHeaderRow from '@/components/ProjectDetailHeaderRow';
 import MoreProjectsSection from '@/components/MoreProjectsSection';
 import { ProjectLocalizedTextBlock, ProjectLocalizedCaption } from '@/components/ProjectLocalizedText';
@@ -26,12 +25,19 @@ import {
 } from '@/utils/typography';
 import { extractPlainTextFromBlocks, getContentGridClassAndSizes } from '@/utils/format';
 import {
+  formatProjectLocation,
+  translateCountry,
+  translateLocationName,
+} from '@/utils/locationTranslations';
+import {
   SUPPORTED_LOCALES,
   SITE_URL,
   isValidLocale,
   localizePath,
 } from '@/i18n/routing';
 import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { withSanityImageParams } from '@/utils/sanityImage';
+import { selectRelatedProjects } from '@/utils/relatedProjects';
 
 export const revalidate = 3600;
 
@@ -65,6 +71,10 @@ interface RelatedProjectSummary {
   title: string;
   titleEn?: string;
   slug: string;
+  category?: string;
+  team?: string[] | string;
+  client?: string;
+  contractor?: string;
   use?: string | string[];
   type?: string | string[];
   coverImage?: string;
@@ -118,6 +128,7 @@ interface ContentBlock {
     | 'metadataBlock'
     | 'columnsBlock'
     | 'carouselBlock'
+    | 'newsBlock'
     | string;
   _key: string;
   disabled?: boolean;
@@ -138,6 +149,7 @@ interface ContentBlock {
   isDrawings?: boolean;
   singleSlide?: boolean;
   items?: CarouselMediaItem[];
+  newsItems?: RelatedNewsItem[];
   images?: (SlideshowImage & { filename?: string })[];
   columnsCount?: string;
   verticalAlign?: string;
@@ -154,6 +166,7 @@ interface RelatedNewsItem {
   summary?: string;
   summaryEn?: string;
   image?: string;
+  imageAlt?: string;
   imageLqip?: string;
   imageAspectRatio?: number;
   imageHotspot?: SanityHotspot;
@@ -165,6 +178,7 @@ interface ProjectData {
   title: string;
   titleEn?: string;
   slug?: string;
+  category?: string;
   summary?: string;
   summaryEn?: string;
   startYear?: number;
@@ -244,7 +258,7 @@ export async function generateMetadata({
         extractPlainTextFromBlocks(firstTextBlock?.text || project.body)
       ).slice(0, 155);
 
-  const cleanLocation = project.location?.trim() || '';
+  const cleanLocation = translateLocationName(project.location, locale);
   const titleLower = displayTitle.toLowerCase();
   const locLower = cleanLocation.toLowerCase();
 
@@ -262,8 +276,8 @@ export async function generateMetadata({
     : project.seo?.title || autoTitle;
 
   const fallbackDesc = isEn
-    ? `${displayTitle}${project.location ? ` in ${project.location}` : ''} — Architectural project by Studio Tenev, Bergen, Norway.`
-    : `${displayTitle}${project.location ? ` i ${project.location}` : ''} — Arkitekturprosjekt av Studio Tenev i Bergen.`;
+    ? `${displayTitle}${cleanLocation ? ` in ${cleanLocation}` : ''} — Architectural project by Studio Tenev, Bergen, Norway.`
+    : `${displayTitle}${cleanLocation ? ` i ${cleanLocation}` : ''} — Arkitekturprosjekt av Studio Tenev i Bergen.`;
 
   const description = isEn
     ? project.seo?.descriptionEn || snippet || fallbackDesc
@@ -306,65 +320,8 @@ export default async function ProjectDetailPage({
 
   const displayTitle = isEn && project.titleEn ? project.titleEn : project.title;
 
-  // Relaterte prosjekter nederst
-  const otherProjects = allProjectsSummary.filter(
-    (p) => p._id !== project._id && p.slug !== project.slug && Boolean(p.coverImage)
-  );
-
-  let categoryTitle = 'projects';
-  let selectedProjects: RelatedProjectSummary[] = [];
-
-  if (project.use) {
-    const prjUse = Array.isArray(project.use) ? project.use[0] : project.use;
-    const matchingUse = otherProjects.filter((p) => {
-      if (!p.use || !prjUse) return false;
-      const pUse = Array.isArray(p.use) ? p.use[0] : p.use;
-      return (
-        typeof pUse === 'string' &&
-        typeof prjUse === 'string' &&
-        pUse.trim().toLowerCase() === prjUse.trim().toLowerCase()
-      );
-    });
-    if (matchingUse.length > 0 && prjUse) {
-      categoryTitle = prjUse;
-      selectedProjects = matchingUse.slice(0, 6);
-    }
-  }
-
-  if (selectedProjects.length === 0 && project.type) {
-    const prjType = Array.isArray(project.type) ? project.type[0] : project.type;
-    const matchingType = otherProjects.filter((p) => {
-      if (!p.type || !prjType) return false;
-      const pType = Array.isArray(p.type) ? p.type[0] : p.type;
-      return (
-        typeof pType === 'string' &&
-        typeof prjType === 'string' &&
-        pType.trim().toLowerCase() === prjType.trim().toLowerCase()
-      );
-    });
-    if (matchingType.length > 0 && prjType) {
-      categoryTitle = prjType;
-      selectedProjects = matchingType.slice(0, 6);
-    }
-  }
-
-  if (selectedProjects.length === 0) {
-    categoryTitle = 'projects';
-    selectedProjects = otherProjects.slice(0, 6);
-  }
-
-  const renderMetadataBlock = (key?: string, style?: React.CSSProperties) => (
-    <ProjectMetadataBlock
-      key={key || 'project-extra-metadata'}
-      className="hidden md:flex"
-      style={style}
-      client={project.client}
-      team={project.team}
-      contractor={project.contractor}
-      photographer={project.photographer}
-      renderingFirm={project.renderingFirm}
-    />
-  );
+  // Relaterte prosjekter nederst (samme team, utbygger/entreprenør og hovedkategori)
+  const selectedProjects = selectRelatedProjects(project, allProjectsSummary, 6);
 
   // 1. TOP CAROUSEL: All project photos & videos from carouselMedia ONLY
   const photoSlides: ProjectMediaSlide[] = [];
@@ -453,52 +410,61 @@ export default async function ProjectDetailPage({
     }
   }
 
-  // Dedupliser tilknyttede nyhetssaker
-  const seenNewsIds = new Set<string>();
-  const uniqueRelatedNews = (project.relatedNews || []).filter((n) => {
-    const cleanId = (n._id || '').replace(/^drafts\./, '');
-    if (!cleanId || seenNewsIds.has(cleanId)) return false;
-    seenNewsIds.add(cleanId);
-    return true;
-  });
+  // Hjelpefunksjon for å deduplisere og formatere nyhetssaker for NewsList
+  const buildNewsListItems = (rawList?: RelatedNewsItem[]): ExpandingListItem[] => {
+    const seen = new Set<string>();
+    const unique = (rawList || []).filter((n) => {
+      if (!n) return false;
+      const cleanId = (n._id || '').replace(/^drafts\./, '');
+      if (!cleanId || seen.has(cleanId)) return false;
+      seen.add(cleanId);
+      return true;
+    });
 
-  const relatedNewsItems: ExpandingListItem[] = uniqueRelatedNews.map((n) => {
-    const dateObj = new Date(n.date);
-    const formattedDate = !isNaN(dateObj.getTime())
-      ? dateObj.toLocaleDateString(isEn ? 'en-GB' : 'no-NO', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        })
-      : n.date;
+    return unique.map((n) => {
+      const dateObj = new Date(n.date);
+      const formattedDate = !isNaN(dateObj.getTime())
+        ? dateObj.toLocaleDateString(isEn ? 'en-GB' : 'no-NO', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+        : n.date;
 
-    return {
-      _id: n._id,
-      tag: n.tag,
-      date: formattedDate,
-      title: formatTypography(n.title),
-      titleEn: n.titleEn ? formatTypography(n.titleEn, 'en-GB') : undefined,
-      image: n.image,
-      imageLqip: n.imageLqip,
-      imageAspectRatio: n.imageAspectRatio,
-      imageHotspot: n.imageHotspot,
-      content: n.summary ? (
-        <div className="flex flex-col">
-          {n.summary.split(/\n\s*\n/).map((para, i) => (
-            <p key={i}>{renderTypography(para.trim(), 'nb')}</p>
-          ))}
-        </div>
-      ) : null,
-      contentEn: n.summaryEn ? (
-        <div className="flex flex-col">
-          {n.summaryEn.split(/\n\s*\n/).map((para, i) => (
-            <p key={i}>{renderTypography(para.trim(), 'en-GB')}</p>
-          ))}
-        </div>
-      ) : undefined,
-      link: n.link,
-    };
-  });
+      return {
+        _id: n._id,
+        tag: n.tag,
+        date: formattedDate,
+        title: formatTypography(n.title),
+        titleEn: n.titleEn ? formatTypography(n.titleEn, 'en-GB') : undefined,
+        image: n.image,
+        imageAlt: n.imageAlt,
+        imageLqip: n.imageLqip,
+        imageAspectRatio: n.imageAspectRatio,
+        imageHotspot: n.imageHotspot,
+        content: n.summary ? (
+          <div className="flex flex-col">
+            {n.summary.split(/\n\s*\n/).map((para, i) => (
+              <p key={i}>{renderTypography(para.trim(), 'nb')}</p>
+            ))}
+          </div>
+        ) : null,
+        contentEn: n.summaryEn ? (
+          <div className="flex flex-col">
+            {n.summaryEn.split(/\n\s*\n/).map((para, i) => (
+              <p key={i}>{renderTypography(para.trim(), 'en-GB')}</p>
+            ))}
+          </div>
+        ) : undefined,
+        link: n.link,
+      };
+    });
+  };
+
+  const relatedNewsItems = buildNewsListItems(project.relatedNews);
+  const hasExplicitNewsBlock = (project.contentBlocks || []).some(
+    (b) => b._type === 'newsBlock'
+  );
 
   const activeBlocks = (project.contentBlocks || []).filter(
     (b) => !b.disabled && b._type !== 'metadataBlock'
@@ -507,11 +473,9 @@ export default async function ProjectDetailPage({
   const firstTextBlock = activeBlocks.find(
     (b) => b._type === 'textBlock' && (b.text || b.title || b.textEn || b.titleEn)
   );
-  const hasTextBlock = Boolean(firstTextBlock);
 
   const renderGridBlock = (block: ContentBlock) => {
     if (block._type === 'textBlock' && (block.text || block.title || block.textEn || block.titleEn)) {
-      const isMainTextBlock = block._key === firstTextBlock?._key;
       return (
         <div key={block._key} className="md:col-span-12 xl:col-start-3 xl:col-span-8 text-[1rem] text-black">
           <ProjectLocalizedTextBlock
@@ -519,7 +483,6 @@ export default async function ProjectDetailPage({
             titleEn={block.titleEn}
             text={block.text}
             textEn={block.textEn}
-            metadataNode={isMainTextBlock ? renderMetadataBlock('main-text-metadata') : undefined}
           />
         </div>
       );
@@ -721,53 +684,89 @@ export default async function ProjectDetailPage({
       );
     }
 
-    if (block._type === 'metadataBlock') {
-      return (
-        <div key={block._key} className="md:col-span-12 xl:col-start-3 xl:col-span-8 text-[1rem] text-black">
-          <div className="text-measure">{renderMetadataBlock(block._key)}</div>
-        </div>
-      );
-    }
-
     return null;
   };
 
   type SectionItem =
     | { type: 'grid'; id: string; blocks: ContentBlock[] }
-    | { type: 'carousel'; id: string; block: ContentBlock };
+    | { type: 'carousel'; id: string; block: ContentBlock }
+    | { type: 'news'; id: string; items: ExpandingListItem[] };
 
   const contentSections: SectionItem[] = [];
   let currentGridBlocks: ContentBlock[] = [];
+  let autoNewsInserted = false;
+
+  const flushGrid = () => {
+    if (currentGridBlocks.length > 0) {
+      contentSections.push({
+        type: 'grid',
+        id: currentGridBlocks[0]._key,
+        blocks: currentGridBlocks,
+      });
+      currentGridBlocks = [];
+    }
+  };
 
   for (const b of activeBlocks) {
     if (b._type === 'carouselBlock' && b.items && b.items.length > 0) {
-      if (currentGridBlocks.length > 0) {
-        contentSections.push({
-          type: 'grid',
-          id: currentGridBlocks[0]._key,
-          blocks: currentGridBlocks,
-        });
-        currentGridBlocks = [];
-      }
+      flushGrid();
       contentSections.push({ type: 'carousel', id: b._key, block: b });
+    } else if (b._type === 'newsBlock') {
+      const explicitItems = buildNewsListItems(b.newsItems);
+      const blockNewsItems = explicitItems.length > 0 ? explicitItems : relatedNewsItems;
+      if (blockNewsItems.length > 0) {
+        flushGrid();
+        contentSections.push({ type: 'news', id: b._key, items: blockNewsItems });
+      }
     } else {
       currentGridBlocks.push(b);
+      // Automatisk plassering av tilknyttede nyheter rett under første brødtekstblokk
+      // (før bilder og siste karusell), med mindre redaktøren har lagt inn en egen newsBlock.
+      if (
+        !hasExplicitNewsBlock &&
+        !autoNewsInserted &&
+        relatedNewsItems.length > 0 &&
+        firstTextBlock &&
+        b._key === firstTextBlock._key
+      ) {
+        flushGrid();
+        contentSections.push({
+          type: 'news',
+          id: 'auto-related-news',
+          items: relatedNewsItems,
+        });
+        autoNewsInserted = true;
+      }
     }
   }
 
-  if (!hasTextBlock && activeBlocks.length > 0) {
-    currentGridBlocks.push({
-      _type: 'metadataBlock',
-      _key: 'auto-project-metadata',
-    });
-  }
+  flushGrid();
 
-  if (currentGridBlocks.length > 0) {
-    contentSections.push({
-      type: 'grid',
-      id: currentGridBlocks[0]._key,
-      blocks: currentGridBlocks,
-    });
+  // Hvis prosjektet har contentBlocks uten textBlock, legg automatiske nyheter rett før siste karusell
+  if (
+    !hasExplicitNewsBlock &&
+    !autoNewsInserted &&
+    relatedNewsItems.length > 0 &&
+    contentSections.length > 0
+  ) {
+    let lastCarouselIdx = -1;
+    for (let i = contentSections.length - 1; i >= 0; i--) {
+      if (contentSections[i].type === 'carousel') {
+        lastCarouselIdx = i;
+        break;
+      }
+    }
+    const newsSection: SectionItem = {
+      type: 'news',
+      id: 'auto-related-news',
+      items: relatedNewsItems,
+    };
+    if (lastCarouselIdx >= 0) {
+      contentSections.splice(lastCarouselIdx, 0, newsSection);
+    } else {
+      contentSections.push(newsSection);
+    }
+    autoNewsInserted = true;
   }
 
   const projectPath = localizePath(`/work/${project.slug || slug}`, lang);
@@ -790,14 +789,22 @@ export default async function ProjectDetailPage({
       ]
         .filter((u): u is string => Boolean(u))
         .slice(0, 6)
-        .map((u) => `${u}?w=1600&auto=format`)
+        .map((u) => withSanityImageParams(u, { w: 1600, auto: 'format' }))
     )
+  );
+
+  const localizedLocation = translateLocationName(project.location, lang);
+  const localizedCountry = translateCountry(project.country || 'Norge', lang);
+  const localizedFullLocation = formatProjectLocation(
+    project.location,
+    project.country || 'Norge',
+    lang
   );
 
   const projectKeywords = [
     displayTitle,
-    project.location,
-    project.country || (isEn ? 'Norway' : 'Norge'),
+    localizedLocation,
+    localizedCountry,
     ...(Array.isArray(project.type) ? project.type : project.type ? [project.type] : []),
     ...(Array.isArray(project.use) ? project.use : project.use ? [project.use] : []),
     'Studio Tenev',
@@ -822,16 +829,14 @@ export default async function ProjectDetailPage({
           ? String(project.startYear)
           : undefined,
         dateModified: project._updatedAt || undefined,
-        locationCreated: project.location
+        locationCreated: localizedFullLocation
           ? {
               '@type': 'Place',
-              name: project.country
-                ? `${project.location}, ${project.country}`
-                : `${project.location}, ${isEn ? 'Norway' : 'Norge'}`,
+              name: localizedFullLocation,
               address: {
                 '@type': 'PostalAddress',
-                addressLocality: project.location,
-                addressCountry: project.country || 'NO',
+                addressLocality: localizedLocation || undefined,
+                addressCountry: localizedCountry || 'NO',
               },
             }
           : undefined,
@@ -857,12 +862,14 @@ export default async function ProjectDetailPage({
       />
       <div
         className={`w-full flex flex-col ${
-          selectedProjects.length > 0 ? '' : 'mb-[calc(7*var(--fm))] md:mb-42'
+          selectedProjects.length > 0
+            ? ''
+            : 'mb-[calc(3.5rem-var(--fm-1))] md:mb-[calc(4.5rem-var(--fm-1))] xl:mb-[calc(var(--work-carousel-space)-var(--fm-1))]'
         }`}
       >
         <h1 className="sr-only">
           {displayTitle}
-          {project.location ? ` — ${project.location}` : ''}
+          {localizedLocation ? ` — ${localizedLocation}` : ''}
           {' — Studio Tenev'}
         </h1>
 
@@ -872,19 +879,28 @@ export default async function ProjectDetailPage({
           </section>
         )}
 
-        <div className="w-full mb-[3.5rem] md:mb-[6rem]">
+        <div
+          id="project-metadata"
+          className="w-full xl:pt-0 scroll-mt-0 xl:scroll-mt-[6rem] mb-[3.5rem] md:mb-[4.5rem] xl:mb-[var(--work-carousel-space)]"
+        >
           <ProjectDetailHeaderRow project={project} />
         </div>
 
         {project.contentBlocks && project.contentBlocks.length > 0 ? (
           <div id="project-details" className="w-full">
             {contentSections.map((sec, secIdx) => {
-              const nextSec = contentSections[secIdx + 1];
-              const isBeforeCarousel = nextSec && nextSec.type === 'carousel';
-              const mbClass =
-                sec.type === 'carousel' || isBeforeCarousel
-                  ? 'mb-[1.6rem] md:mb-[2rem] xl:mb-[6rem]'
-                  : 'mb-[4.75rem] md:mb-[6rem]';
+              const isLastSection = secIdx === contentSections.length - 1;
+              const mbClass = isLastSection
+                ? ''
+                : 'mb-[3.5rem] md:mb-[4.5rem] xl:mb-[var(--work-carousel-space)]';
+
+              if (sec.type === 'news') {
+                return (
+                  <section key={sec.id} className={`w-full px-side-padding ${mbClass}`}>
+                    <NewsList items={sec.items} initialActiveId={null} variant="project" />
+                  </section>
+                );
+              }
 
               if (sec.type === 'carousel') {
                 const block = sec.block;
@@ -928,7 +944,7 @@ export default async function ProjectDetailPage({
 
               return (
                 <div key={sec.id} className={`px-side-padding ${mbClass}`}>
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-x-fm-1 gap-y-fm-2">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-x-fm-1 gap-y-[3.5rem] md:gap-y-[4.5rem] xl:gap-y-[var(--work-carousel-space)]">
                     {sec.blocks.map((block) => renderGridBlock(block))}
                   </div>
                 </div>
@@ -936,8 +952,8 @@ export default async function ProjectDetailPage({
             })}
           </div>
         ) : (
-          <div id="project-details" className="px-side-padding mb-[calc(7*var(--fm))] md:mb-[6rem]">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-fm-1 gap-y-fm-2">
+          <div id="project-details" className="px-side-padding">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-fm-1 gap-y-[3.5rem] md:gap-y-[4.5rem] xl:gap-y-[var(--work-carousel-space)]">
               {project.body ? (
                 <div className="md:col-span-12 xl:col-start-3 xl:col-span-8 text-[1rem] text-black">
                   <div className="text-measure">
@@ -947,14 +963,9 @@ export default async function ProjectDetailPage({
                         components={portableTextComponents}
                       />
                     </div>
-                    <div className="mt-[1.5em]">{renderMetadataBlock('fallback-metadata')}</div>
                   </div>
                 </div>
-              ) : (
-                <div className="md:col-span-12 xl:col-start-3 xl:col-span-8 text-[1rem] text-black">
-                  <div className="text-measure">{renderMetadataBlock('fallback-metadata')}</div>
-                </div>
-              )}
+              ) : null}
 
               {project.gallery && project.gallery.length > 0 && (
                 <div className="md:col-span-12 xl:col-start-3 xl:col-span-8 flex flex-col gap-6">
@@ -990,20 +1001,20 @@ export default async function ProjectDetailPage({
           </div>
         )}
 
+        {!hasExplicitNewsBlock && !autoNewsInserted && relatedNewsItems.length > 0 && (
+          <section className="w-full px-side-padding mt-[3.5rem] md:mt-[4.5rem] xl:mt-[var(--work-carousel-space)]">
+            <NewsList items={relatedNewsItems} initialActiveId={null} variant="project" />
+          </section>
+        )}
+
         {drawingSlides.length > 0 && (
-          <section className="w-full flex flex-col mb-[1.6rem] md:mb-[2rem] xl:mb-[6rem]">
+          <section className="w-full flex flex-col mt-[3.5rem] md:mt-[4.5rem] xl:mt-[var(--work-carousel-space)]">
             <ProjectMediaCarousel slides={drawingSlides} title={displayTitle} isDrawings={true} isInline />
           </section>
         )}
 
-        {relatedNewsItems.length > 0 && (
-          <section className="w-full px-side-padding mb-[4.75rem] md:mb-[6rem]">
-            <NewsList items={relatedNewsItems} initialActiveId={null} />
-          </section>
-        )}
-
         {selectedProjects.length > 0 && (
-          <MoreProjectsSection projects={selectedProjects} categoryTitle={categoryTitle} />
+          <MoreProjectsSection projects={selectedProjects} />
         )}
       </div>
     </Layout>

@@ -19,28 +19,21 @@ export interface RelatedProjectItem {
 
 interface MoreProjectsSectionProps {
   projects: RelatedProjectItem[];
-  categoryTitle?: string;
 }
 
 export default function MoreProjectsSection({
   projects,
-  categoryTitle,
 }: MoreProjectsSectionProps) {
-  const { locale, localePath, translateTag } = useLanguage();
+  const { locale, localePath, t } = useLanguage();
 
   if (!projects || projects.length === 0) return null;
 
-  const translatedCategory =
-    categoryTitle && categoryTitle.toLowerCase() !== 'projects'
-      ? translateTag(categoryTitle).toLowerCase()
-      : 'projects';
-
   return (
-    <section className="w-full bg-white text-black pt-12 pb-[calc(7*var(--fm))] md:pb-42 mt-24 md:mt-32">
+    <section className="w-full bg-white text-black mt-[3.5rem] md:mt-[4.5rem] xl:mt-[var(--work-carousel-space)] pb-[calc(3.5rem-var(--fm-1))] md:pb-[calc(4.5rem-var(--fm-1))] xl:pb-[calc(var(--work-carousel-space)-var(--fm-1))]">
       <div className="px-side-padding">
         <div className="w-full flex flex-col gap-6">
           <h2 className="text-[1.125rem] md:text-[1rem] font-normal leading-tight text-black">
-            {locale === 'en' ? `More ${translatedCategory}` : 'Flere prosjekter'}
+            {t('relatedProjects')}
           </h2>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-x-fm-1 gap-y-8">
@@ -63,7 +56,7 @@ export default function MoreProjectsSection({
                         fill
                         lqip={p.coverImageLqip}
                         hotspot={p.coverImageHotspot}
-                        className="object-cover group-hover:opacity-70 transition-opacity duration-150 ease-out"
+                        className="object-cover grayscale group-hover:grayscale-0 group-focus-visible:grayscale-0 transition-[filter] duration-[350ms] ease-out motion-reduce:transition-none"
                         sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 16vw"
                       />
                     ) : (

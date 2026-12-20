@@ -152,13 +152,11 @@ p {
   margin-top: 0;
   margin-bottom: 0;
   text-indent: 0;
-  text-wrap: pretty;
   hanging-punctuation: none;
   -webkit-hanging-punctuation: none;
 }
 
 li, blockquote {
-  text-wrap: pretty;
   hanging-punctuation: none;
   -webkit-hanging-punctuation: none;
 }
@@ -174,9 +172,11 @@ blockquote,
   -webkit-hyphens: auto;
   -ms-hyphens: auto;
   hyphens: auto;
-  /* Minst 10 tegn i ordet, minst 4 før og 4 etter bindestrek */
-  hyphenate-limit-chars: 10 4 4;
+  /* Minst 10 tegn i ordet, minst 5 før og 5 etter bindestrek (inkl. Safari -webkit-prefiks) */
+  -webkit-hyphenate-limit-before: 5;
+  -webkit-hyphenate-limit-after: 5;
   -webkit-hyphenate-limit-lines: 1;
+  hyphenate-limit-chars: 10 5 5;
   hyphenate-limit-lines: 1;
   hyphenate-limit-last: always;
 }
@@ -185,12 +185,18 @@ blockquote,
 h1, h2, h3, h4, h5, h6,
 nav,
 button,
-.no-hyphens,
 code,
 pre {
   -webkit-hyphens: manual;
   -ms-hyphens: manual;
   hyphens: manual;
+}
+
+/* Ord med stor forbokstav, egennavn og akronymer skal aldri orddeles automatisk */
+.no-hyphens {
+  -webkit-hyphens: none !important;
+  -ms-hyphens: none !important;
+  hyphens: none !important;
 }
 
 /* Eposter, telefonnumre og kontaktinfo skal ALDRI orddeles eller brytes over linjer */
@@ -475,8 +481,8 @@ article p,
     padding-bottom: 5rem !important;
   }
   .carousel-hero-container.carousel-inline {
-    padding-top: 1.5rem !important;
-    padding-bottom: 2.5rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
   }
 }
 
@@ -528,8 +534,8 @@ article p,
     height: auto !important;
   }
   .carousel-tablet-view.carousel-inline {
-    padding-top: 0.5rem !important;
-    padding-bottom: 0.85rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
   }
   @media (min-width: 768px) {
     .carousel-tablet-view {
@@ -550,11 +556,18 @@ article p,
      På tablet (≥ 768px) treffer bildet calc(6.75rem + 1em): */
   .project-detail-hero {
     padding-top: 9rem !important;
-    padding-bottom: 2.75rem !important;
+    padding-bottom: 1.4rem !important;
+  }
+  .project-detail-hero:not(:has(.project-hero-pagination)) {
+    padding-bottom: 3.5rem !important;
   }
   @media (min-width: 768px) {
     .project-detail-hero {
       padding-top: calc(6.75rem + 1em) !important;
+      padding-bottom: 2.4rem !important;
+    }
+    .project-detail-hero:not(:has(.project-hero-pagination)) {
+      padding-bottom: 4.5rem !important;
     }
   }
 
@@ -642,6 +655,14 @@ article p,
     }
   }
 
+  /* Full høyde ut til topp og bunn (høydeformater i inline-karusell på mobil/tablet) */
+  .carousel-tablet-view.carousel-inline[data-full-height="true"] {
+    --carousel-h: 100vh;
+    --carousel-h: 100dvh;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
   /* Tablet (768px – 1279.98px): full bredde helt ut til margene, beskjær innholdet (object-fit: cover) */
   @media (min-width: 768px) {
     .carousel-tablet-view .carousel-card,
@@ -687,6 +708,306 @@ article p,
     right: auto !important;
     width: 100% !important;
     margin-top: 0.75rem !important;
+  }
+}
+
+/* -------------------------------------------------------
+   PROSJEKTOVERSIKT (/work) & PROSJEKTSIDE (/work/[slug] DESKTOP):
+   FULLSKJERMS SENTRERT KARUSELL
+   Bildekarusellen sentreres eksakt i vinduet med lik luft over og under,
+   slik at bildet har identisk plassering og størrelse ved navigering
+   fra prosjektoversikten inn på prosjektsiden.
+   Sidetittel/meny (øverst) og prosjekttittel/bildetekst (nederst) ligger i
+   dette mellomrommet uten å ta opp plass fra luften.
+   Listen / metadata starter under 100dvh og vises først ved scroll / Pil ned.
+   ------------------------------------------------------- */
+@media (min-width: 1280px) {
+  :root {
+    --work-carousel-space: clamp(3.9rem, 9.2vh, 5.5rem);
+    --work-carousel-space: clamp(3.9rem, 9.2dvh, 5.5rem);
+  }
+
+  .carousel-hero-container.work-carousel-hero,
+  .carousel-hero-container.project-detail-hero {
+    --carousel-h: max(180px, calc(100vh - (2 * var(--work-carousel-space))));
+    --carousel-h: max(180px, calc(100dvh - (2 * var(--work-carousel-space))));
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: var(--work-carousel-space) !important;
+    padding-bottom: var(--work-carousel-space) !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .carousel-hero-container.work-carousel-hero .embla__slide,
+  .carousel-hero-container.project-detail-hero .embla__slide,
+  .carousel-hero-container.project-detail-hero .carousel-static-card {
+    max-width: calc(100vw - 5rem);
+  }
+
+  .carousel-hero-container.project-detail-hero .carousel-caption {
+    position: absolute;
+    top: calc(100% - var(--work-carousel-space));
+    left: 0;
+    right: 0;
+    margin-top: 0.75rem;
+  }
+
+  .carousel-hero-container.project-detail-hero .carousel-caption > div {
+    margin-top: 0;
+  }
+
+  .project-detail-hero .project-hero-pagination {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    height: var(--work-carousel-space);
+    margin-top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+
+  .project-detail-hero .project-hero-pagination[data-has-caption="true"] {
+    height: auto;
+    bottom: 0.65rem;
+  }
+}
+
+/* -------------------------------------------------------
+   PROSJEKTSIDE: VERTIKAL STREK-PAGINERING UNDER TOPPKARUSELL
+   Minimalistisk arkitektonisk indeks-skala (| | | █ | | |)
+   ------------------------------------------------------- */
+.project-hero-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.85rem;
+  cursor: default !important;
+}
+
+.project-hero-pagination * {
+  cursor: pointer !important;
+}
+
+.project-hero-tick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 9px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+
+.project-hero-tick-btn:focus-visible {
+  outline: 1.5px solid #000;
+  outline-offset: 2px;
+}
+
+.project-hero-tick {
+  display: block;
+  width: 1px;
+  height: 11px;
+  background-color: #000;
+  border-radius: 0;
+}
+
+.project-hero-tick-btn:hover .project-hero-tick {
+  height: 13px;
+}
+
+.project-hero-tick-btn[data-active="true"] .project-hero-tick {
+  width: 2px;
+  height: 13px;
+  background-color: #000;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project-hero-tick {
+    transition:
+      background-color 180ms ease-out,
+      height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (max-width: 1279.98px) {
+  .carousel-hero-container.work-carousel-hero.carousel-tablet-view {
+    --work-carousel-space: clamp(8.5rem, 15vh, 11rem);
+    --work-carousel-space: clamp(8.5rem, 15dvh, 11rem);
+    --carousel-h: max(220px, min(calc(100vh - (2 * var(--work-carousel-space))), calc((100vw - 2rem) * 4 / 3)));
+    --carousel-h: max(220px, min(calc(100dvh - (2 * var(--work-carousel-space))), calc((100dvw - 2rem) * 4 / 3)));
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto !important;
+    padding-top: var(--work-carousel-space) !important;
+    padding-bottom: var(--work-carousel-space) !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  @media (min-width: 768px) {
+    .carousel-hero-container.work-carousel-hero.carousel-tablet-view {
+      --work-carousel-space: clamp(7.25rem, 11vh, 8.5rem);
+      --work-carousel-space: clamp(7.25rem, 11dvh, 8.5rem);
+      --carousel-h: max(220px, calc(100vh - (2 * var(--work-carousel-space))));
+      --carousel-h: max(220px, calc(100dvh - (2 * var(--work-carousel-space))));
+    }
+  }
+
+  .work-carousel-hero.carousel-tablet-view .embla {
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+
+  .work-carousel-hero.carousel-tablet-view .carousel-caption {
+    position: absolute !important;
+    top: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+    margin-top: 0.75rem !important;
+  }
+}
+
+/* -------------------------------------------------------
+   HOVER-KATEGORIMENY I HEADER (/work DESKTOP)
+   Ren, rolig fade mellom midtstilt aktiv kategori og full
+   horisontal filterrad på eksakt samme baseline, med
+   glidende 1px blekkstrek ved klikk og taktil trykkrespons.
+   ------------------------------------------------------- */
+
+.work-cat-rest {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.work-cat-dock[data-open="true"] .work-cat-rest {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.work-cat-nav {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.work-cat-dock[data-open="true"] .work-cat-nav {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Generøst usynlig hover-felt rundt filterraden når åpen */
+.work-cat-nav::before {
+  content: "";
+  position: absolute;
+  inset: -0.75rem -1.25rem;
+  pointer-events: none;
+}
+
+.work-cat-dock[data-open="true"] .work-cat-nav::before {
+  pointer-events: auto;
+}
+
+/* Usynlig komfort-halo på hvilestilstand-knappen */
+.work-cat-rest-btn::before {
+  content: "";
+  position: absolute;
+  inset: -0.55rem -0.9rem;
+}
+
+.work-cat-list {
+  --ink-x: 0px;
+  --ink-w: 0;
+}
+
+.work-cat-btn {
+  scale: 1;
+}
+
+.work-cat-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 1px;
+  background-color: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.work-cat-dock[data-open="true"] .work-cat-item[data-active="false"] .work-cat-btn:hover::after {
+  opacity: 1;
+}
+
+.work-cat-rest-btn:focus-visible,
+.work-cat-btn:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 4px;
+}
+
+.work-cat-btn:active {
+  scale: 0.97;
+}
+
+/* Glidende 1px blekkstrek under aktiv kategori i åpen meny */
+.work-cat-ink {
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 1px;
+  height: 1px;
+  background-color: #000;
+  transform-origin: left center;
+  transform: translateX(var(--ink-x)) scaleX(var(--ink-w));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-cat-rest {
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms;
+  }
+
+  .work-cat-dock[data-open="true"] .work-cat-rest {
+    transition: opacity 150ms ease-out 0ms;
+  }
+
+  .work-cat-nav {
+    transition: opacity 160ms ease-out 0ms;
+  }
+
+  .work-cat-dock[data-open="true"] .work-cat-nav {
+    transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1) 30ms;
+  }
+
+  .work-cat-btn {
+    transition: scale 160ms ease-out;
+  }
+
+  .work-cat-btn:active {
+    transition: scale 70ms ease-out;
+  }
+
+  .work-cat-btn::after {
+    transition: opacity 150ms ease-out;
+  }
+
+  .work-cat-dock[data-animated="true"] .work-cat-ink {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-cat-btn:active {
+    scale: 1;
   }
 }
 

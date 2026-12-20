@@ -6,11 +6,14 @@ import { getProjectsData } from '@/sanity/client';
 import WorkFilter from '@/components/WorkFilter';
 import WorkCategoryNav from '@/components/WorkCategoryNav';
 import ProjectCarousel from '@/components/ProjectCarousel';
+import WorkMobileFeed from '@/components/WorkMobileFeed';
+import WorkMobileCategoryDock from '@/components/WorkMobileCategoryDock';
 import { ProjectListItem } from '@/components/ProjectList';
 import { SanityHotspot } from '@/components/SanityImage';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
 import { extractPlainTextFromBlocks } from '@/utils/format';
 import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { withSanityImageParams } from '@/utils/sanityImage';
 import type { PortableTextBlock } from '@portabletext/types';
 
 export const revalidate = 3600;
@@ -67,6 +70,13 @@ interface ProjectData {
   coverImageHotspot?: SanityHotspot;
   coverImageAspectRatio?: number;
   coverImageAlt?: string;
+  mobileCoverImage?: {
+    url?: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  } | null;
 }
 
 export default async function ProjectsPage({
@@ -109,6 +119,15 @@ export default async function ProjectsPage({
       coverImageHotspot: p.coverImageHotspot,
       coverImageAspectRatio: p.coverImageAspectRatio,
       coverImageAlt: p.coverImageAlt,
+      mobileCoverImage: p.mobileCoverImage?.url
+        ? {
+            url: p.mobileCoverImage.url,
+            alt: p.mobileCoverImage.alt,
+            aspectRatio: p.mobileCoverImage.aspectRatio,
+            lqip: p.mobileCoverImage.lqip,
+            hotspot: p.mobileCoverImage.hotspot,
+          }
+        : undefined,
       summary: p.summary?.trim() || extractedText || undefined,
       summaryEn: p.summaryEn?.trim() || extractedTextEn || undefined,
       hasProjectPage: p.hasProjectPage,
@@ -133,6 +152,15 @@ export default async function ProjectsPage({
           aspectRatio: p.coverImageAspectRatio || 1.4,
           lqip: p.coverImageLqip,
           hotspot: p.coverImageHotspot,
+        }
+      : undefined,
+    mobileImage: p.mobileCoverImage?.url
+      ? {
+          url: p.mobileCoverImage.url,
+          alt: p.mobileCoverImage.alt,
+          aspectRatio: p.mobileCoverImage.aspectRatio || 0.75,
+          lqip: p.mobileCoverImage.lqip,
+          hotspot: p.mobileCoverImage.hotspot,
         }
       : undefined,
     coverImage: p.coverImage,
@@ -173,7 +201,9 @@ export default async function ProjectsPage({
                   }
                 : undefined,
               url: `${SITE_URL}${itemPath}`,
-              image: p.coverImage ? `${p.coverImage}?w=1200&auto=format` : undefined,
+              image: p.coverImage
+                ? withSanityImageParams(p.coverImage, { w: 1200, auto: 'format' })
+                : undefined,
             },
           };
         }),
@@ -190,25 +220,37 @@ export default async function ProjectsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(workJsonLd) }}
       />
-      <div className="w-full flex flex-col mb-[calc(7*var(--fm))] md:mb-42 relative">
+      <div className="w-full flex flex-col mb-[calc(1*var(--fm))] md:mb-42 relative">
         <h1 className="sr-only">
           {isEn
             ? 'Work — Architecture Projects by Studio Tenev'
             : 'Arbeid — Arkitekturprosjekter av Studio Tenev'}
         </h1>
 
-        <div className="w-full flex xl:hidden justify-center items-center pt-[calc(7.75rem-1.4em)] md:pt-[calc(4.25rem+1em)] pb-0 px-side-padding">
-          <WorkCategoryNav />
-        </div>
+        <section className="relative w-full">
+          {/* Tablet (md til < xl) kategorimeny øverst — skjult på mobil og desktop */}
+          <div className="hidden md:flex xl:hidden absolute top-0 left-0 right-0 z-10 justify-center items-center pt-[calc(4.25rem+1em)] pb-0 px-side-padding pointer-events-none">
+            <WorkCategoryNav className="pointer-events-auto" />
+          </div>
 
-        <div id="project-carousel" className="w-full block">
-          <ProjectCarousel items={carouselItems} />
-        </div>
+          {/* Mobil (< md): vertikal stabling lik landingssiden med kun prosjekttittel */}
+          <div className="block md:hidden w-full">
+            <WorkMobileFeed items={carouselItems} />
+          </div>
+
+          {/* Tablet & Desktop (>= md): uendret karusell */}
+          <div id="project-carousel" className="hidden md:block w-full">
+            <ProjectCarousel items={carouselItems} />
+          </div>
+        </section>
         {projectItems.length > 0 && (
-          <div id="project-list" className="w-full mt-0 scroll-mt-20">
+          <div id="project-list" className="w-full mt-0 pt-16 md:pt-[5.5rem] xl:pt-[6rem] scroll-mt-0">
             <WorkFilter items={projectItems} />
           </div>
         )}
+
+        {/* Mobil (< md): sticky kategorivelger som følger med helt til bunnen av prosjektlisten */}
+        <WorkMobileCategoryDock />
       </div>
     </Layout>
   );

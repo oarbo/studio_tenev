@@ -29,6 +29,7 @@ export interface Translations {
   use: string;
   goToProject: string;
   moreProjects: string;
+  relatedProjects: string;
   noProjectsFound: string;
   removeFilter: string;
   filterOn: string;
@@ -50,6 +51,7 @@ export interface Translations {
 
   // News
   readMore: string;
+  relatedNews: string;
 }
 
 export type TranslationKeys = keyof Translations;
@@ -81,6 +83,7 @@ export const translations: Record<Locale, Translations> = {
     use: 'Formål',
     goToProject: 'Gå til prosjekt',
     moreProjects: 'Flere prosjekter',
+    relatedProjects: 'Relaterte prosjekter',
     noProjectsFound: 'Ingen prosjekter funnet med det valgte filteret.',
     removeFilter: 'Fjern filter',
     filterOn: 'Filtrer på',
@@ -100,6 +103,7 @@ export const translations: Record<Locale, Translations> = {
     applications: 'Søknader',
 
     readMore: 'Les mer',
+    relatedNews: 'Relaterte nyheter',
   },
   en: {
     work: 'Work',
@@ -127,6 +131,7 @@ export const translations: Record<Locale, Translations> = {
     use: 'Use',
     goToProject: 'Go to project',
     moreProjects: 'More projects',
+    relatedProjects: 'Related projects',
     noProjectsFound: 'No projects found with the selected filter.',
     removeFilter: 'Remove filter',
     filterOn: 'Filter on',
@@ -146,6 +151,7 @@ export const translations: Record<Locale, Translations> = {
     applications: 'Applications',
 
     readMore: 'Read more',
+    relatedNews: 'Related news',
   },
 };
 
@@ -158,9 +164,10 @@ export const statusTranslations: Record<string, { no: string; en: string }> = {
   'I prosjektering': { no: 'I prosjektering', en: 'In planning' },
   'Konkurranse': { no: 'Konkurranse', en: 'Competition' },
   'Konsept': { no: 'Konsept', en: 'Concept' },
-  'Ideprosjekt': { no: 'Ideprosjekt', en: 'Concept' },
+  'Ideprosjekt': { no: 'Idéprosjekt', en: 'Concept' },
+  'Idéprosjekt': { no: 'Idéprosjekt', en: 'Concept' },
   'Ikke realisert': { no: 'Ikke realisert', en: 'Unrealised' },
-  'Fiktivt': { no: 'Fiktivt', en: 'Fictional' },
+  'Fiktivt': { no: 'Idéprosjekt', en: 'Concept' },
   'Mulighetsstudie': { no: 'Mulighetsstudie', en: 'Feasibility study' },
   'Skisseprosjekt': { no: 'Skisseprosjekt', en: 'Schematic design' },
   'Rammesøknad': { no: 'Rammesøknad', en: 'Planning application' },
@@ -169,7 +176,7 @@ export const statusTranslations: Record<string, { no: string; en: string }> = {
   // Bakoverkompatibilitet for engelske nøkler
   'Completed': { no: 'Ferdigstilt', en: 'Completed' },
   'Built': { no: 'Bygget', en: 'Built' },
-  'Fictional': { no: 'Fiktivt', en: 'Fictional' },
+  'Fictional': { no: 'Idéprosjekt', en: 'Concept' },
 };
 
 export const tagTranslations: Record<string, { no: string; en: string }> = {

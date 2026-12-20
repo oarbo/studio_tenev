@@ -22,6 +22,13 @@ export interface ProjectCarouselItem {
     lqip?: string;
     hotspot?: SanityHotspot;
   };
+  mobileImage?: {
+    url: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  };
 }
 
 interface ProjectCarouselProps {
@@ -187,6 +194,11 @@ function ProjectCarouselInner({
   const lastPointerYRef = React.useRef<number | null>(null);
   const isScrollingRef = React.useRef(false);
   const scrollDirectionRef = React.useRef<'prev' | 'next' | null>(null);
+  const browseLockRef = React.useRef<{
+    direction: 'prev' | 'next';
+    anchorX: number;
+    anchorY: number;
+  } | null>(null);
   const bandRef = React.useRef<HTMLDivElement>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
@@ -221,11 +233,6 @@ function ProjectCarouselInner({
     };
   }, [emblaApi]);
 
-  const getActiveCenterRect = useCallback(() => {
-    const info = getActiveCenterSlide();
-    return info ? info.rect : null;
-  }, [getActiveCenterSlide]);
-
   const updateCursorRole = useCallback(
     (clientX: number, clientY: number, force = false) => {
       lastPointerXRef.current = clientX;
@@ -238,19 +245,45 @@ function ProjectCarouselInner({
       const isInsideBand = clientY >= bandRect.top && clientY <= bandRect.bottom;
 
       if (!isInsideBand) {
+        browseLockRef.current = null;
         setHoveredRole('default');
         return;
       }
 
-      // Mens karusellen rullerer i en gitt retning, låser vi retningen
-      // slik at pilen ALDRI flipper feil vei underveis i animasjonen
+      // Intensjonslås mens man blar: beholder pilretningen selv om et bredere bilde
+      // glir inn under musepekeren, helt til brukeren aktivt beveger musen (> 8px).
+      if (browseLockRef.current) {
+        const movedDist = Math.hypot(
+          clientX - browseLockRef.current.anchorX,
+          clientY - browseLockRef.current.anchorY
+        );
+        if (movedDist <= 8) {
+          setHoveredRole(browseLockRef.current.direction);
+          return;
+        }
+        // Brukeren beveget musen aktivt: slipp både bla-låsen og settle-ventingen umiddelbart
+        browseLockRef.current = null;
+        isScrollingRef.current = false;
+        scrollDirectionRef.current = null;
+      }
+
+      const centerInfo = getActiveCenterSlide();
+      const centerRect = centerInfo ? centerInfo.rect : null;
+
+      // Mens karusellen fortsatt er midt i selve forflytningen (ikke nær midten ennå),
+      // beholder vi pilretningen så pekeren ikke flimrer — men så snart bildet er visuelt
+      // på plass (isNearCenter), bytter den umiddelbart uten å vente på Emblas settle-hale.
       if (!force && isScrollingRef.current && scrollDirectionRef.current) {
-        setHoveredRole(scrollDirectionRef.current);
-        return;
+        if (centerInfo?.isNearCenter) {
+          isScrollingRef.current = false;
+          scrollDirectionRef.current = null;
+        } else {
+          setHoveredRole(scrollDirectionRef.current);
+          return;
+        }
       }
 
       if (isOneItem) {
-        const centerRect = getActiveCenterRect();
         if (centerRect && clientX >= centerRect.left && clientX <= centerRect.right) {
           setHoveredRole('center');
         } else {
@@ -259,7 +292,6 @@ function ProjectCarouselInner({
         return;
       }
 
-      const centerRect = getActiveCenterRect();
       if (centerRect) {
         if (clientX < centerRect.left) {
           setHoveredRole('prev');
@@ -275,7 +307,7 @@ function ProjectCarouselInner({
         else setHoveredRole('center');
       }
     },
-    [getActiveCenterRect, isOneItem]
+    [getActiveCenterSlide, isOneItem]
   );
 
   const scrollPrev = useCallback(() => {
@@ -341,12 +373,19 @@ function ProjectCarouselInner({
       } else if (e.key === 'ArrowDown') {
         const listEl = document.getElementById('project-list');
         if (listEl) {
-          e.preventDefault();
-          listEl.scrollIntoView({ behavior: 'smooth' });
+          const listTop = listEl.getBoundingClientRect().top + window.scrollY;
+          if (window.scrollY < listTop - 10) {
+            e.preventDefault();
+            listEl.scrollIntoView({ behavior: 'smooth' });
+          }
         }
       } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        const listEl = document.getElementById('project-list');
+        const listTop = listEl ? listEl.getBoundingClientRect().top + window.scrollY : Infinity;
+        if (window.scrollY > 0 && window.scrollY <= listTop + 40) {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }
     };
 
@@ -453,14 +492,25 @@ function ProjectCarouselInner({
       if (!isInsideBand) return;
 
       // Hvis brukeren trykker med mus (og ikke touch):
-      // Naviger umiddelbart til neste/forrige fokusbilde selv om museknappen holdes nede!
+      // Naviger umiddelbart til neste/forrige fokusbilde og lås bla-retningen til musen flyttes.
       const isMouse = e.pointerType === 'mouse' || (!e.pointerType && e.button === 0);
       if (isMouse && e.button === 0 && !isOneItem) {
-        if (hoveredRole === 'prev') {
+        const activeRole = browseLockRef.current?.direction ?? hoveredRole;
+        if (activeRole === 'prev') {
           hasNavigatedOnPointerDownRef.current = true;
+          browseLockRef.current = {
+            direction: 'prev',
+            anchorX: e.clientX,
+            anchorY: e.clientY,
+          };
           scrollPrev();
-        } else if (hoveredRole === 'next') {
+        } else if (activeRole === 'next') {
           hasNavigatedOnPointerDownRef.current = true;
+          browseLockRef.current = {
+            direction: 'next',
+            anchorX: e.clientX,
+            anchorY: e.clientY,
+          };
           scrollNext();
         }
       }
@@ -531,9 +581,10 @@ function ProjectCarouselInner({
       onPointerLeave={() => {
         lastPointerXRef.current = null;
         lastPointerYRef.current = null;
+        browseLockRef.current = null;
         setHoveredRole('default');
       }}
-      className="w-full bg-white carousel-hero-container carousel-tablet-view pt-20 pb-16 overflow-hidden relative select-none cursor-default"
+      className="w-full bg-white carousel-hero-container work-carousel-hero carousel-tablet-view overflow-hidden relative select-none cursor-default"
     >
       {/* Det horisontale båndet med bildene hvor pil (<, >) og kryss (+) er aktivt */}
       <div
@@ -588,15 +639,16 @@ function ProjectCarouselInner({
                           return;
                         }
 
-                        // Kun hvis karusellen står i ro og pekeren er et kryss (+) over det sentrerte bildet,
+                        // Kun hvis karusellen står i ro, bla-låsen er av og pekeren er et kryss (+) over det sentrerte bildet,
                         // tillates navigasjon inn på prosjektsiden.
-                        if (isScrollingRef.current || hoveredRole !== 'center') {
+                        const activeRole = browseLockRef.current?.direction ?? hoveredRole;
+                        if (isScrollingRef.current || browseLockRef.current || activeRole !== 'center') {
                           e.preventDefault();
                           e.stopPropagation();
 
-                          if (hoveredRole === 'prev') {
+                          if (activeRole === 'prev') {
                             scrollPrev();
-                          } else if (hoveredRole === 'next') {
+                          } else if (activeRole === 'next') {
                             scrollNext();
                           }
                           return;
@@ -610,19 +662,50 @@ function ProjectCarouselInner({
                         style={{ height: 'var(--carousel-h)' }}
                       >
                         {imgUrl && (
-                          <SanityImage
-                            src={imgUrl}
-                            alt={item.coverImageAlt || displayTitle}
-                            fill
-                            lqip={item.image?.lqip}
-                            hotspot={item.image?.hotspot}
-                            loading={isInitialSlide || isSecondaryVisible ? 'eager' : 'lazy'}
-                            fetchPriority={isInitialSlide ? 'high' : undefined}
-                            quality={85}
-                            className="object-cover select-none pointer-events-none"
-                            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 100vw, 85vw"
-                            draggable={false}
-                          />
+                          item.mobileImage?.url && item.mobileImage.url !== imgUrl ? (
+                            <>
+                              <SanityImage
+                                src={item.mobileImage.url}
+                                alt={item.mobileImage.alt || item.coverImageAlt || displayTitle}
+                                fill
+                                lqip={item.mobileImage.lqip}
+                                hotspot={item.mobileImage.hotspot}
+                                loading={isInitialSlide || isSecondaryVisible ? 'eager' : 'lazy'}
+                                fetchPriority={isInitialSlide ? 'high' : undefined}
+                                quality={85}
+                                className="md:hidden object-cover select-none pointer-events-none"
+                                sizes="(max-width: 768px) 100vw, 1px"
+                                draggable={false}
+                              />
+                              <SanityImage
+                                src={imgUrl}
+                                alt={item.coverImageAlt || displayTitle}
+                                fill
+                                lqip={item.image?.lqip}
+                                hotspot={item.image?.hotspot}
+                                loading={isInitialSlide || isSecondaryVisible ? 'eager' : 'lazy'}
+                                fetchPriority={isInitialSlide ? 'high' : undefined}
+                                quality={85}
+                                className="hidden md:block object-cover select-none pointer-events-none"
+                                sizes="(max-width: 1280px) 100vw, 85vw"
+                                draggable={false}
+                              />
+                            </>
+                          ) : (
+                            <SanityImage
+                              src={imgUrl}
+                              alt={item.coverImageAlt || displayTitle}
+                              fill
+                              lqip={item.image?.lqip}
+                              hotspot={item.image?.hotspot}
+                              loading={isInitialSlide || isSecondaryVisible ? 'eager' : 'lazy'}
+                              fetchPriority={isInitialSlide ? 'high' : undefined}
+                              quality={85}
+                              className="object-cover select-none pointer-events-none"
+                              sizes="(max-width: 768px) 100vw, (max-width: 1280px) 100vw, 85vw"
+                              draggable={false}
+                            />
+                          )
                         )}
                       </div>
                     </Link>
@@ -638,7 +721,7 @@ function ProjectCarouselInner({
                             e.stopPropagation();
                           }
                         }}
-                        className="inline-block text-black text-[1.125rem] font-normal leading-tight truncate hover:underline underline-offset-4 decoration-1 cursor-pointer"
+                        className="inline-block max-w-full text-black text-[1.125rem] font-normal leading-tight truncate hover:underline underline-offset-4 decoration-1 cursor-pointer"
                       >
                         {formatTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                       </Link>

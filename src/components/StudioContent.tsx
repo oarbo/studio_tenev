@@ -23,6 +23,7 @@ export interface StudioContentBlock {
     | 'peopleListBlock'
     | 'applicationsBlock'
     | 'contactBlock';
+  disabled?: boolean;
   text?: PortableTextBlock[] | string;
   textEn?: PortableTextBlock[] | string;
   title?: string;
@@ -67,7 +68,9 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
   const { locale, localePath, t } = useLanguage();
   const isEn = locale === 'en';
   const lang = isEn ? 'en-GB' : 'nb';
-  const contentBlocks: StudioContentBlock[] = studioData?.contentBlocks || [];
+  const contentBlocks: StudioContentBlock[] = (studioData?.contentBlocks || []).filter(
+    (b) => !b.disabled
+  );
 
   const firstBlock = contentBlocks[0];
   const firstBlockHasHeading = Boolean(
@@ -77,16 +80,16 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
   );
 
   const renderStudioContactDetails = () => {
-    const sName = studioData?.studioName || siteSettings?.studioName || 'Studio Tenev';
-    const addr = studioData?.address || siteSettings?.address || 'Strandgaten 86\n5004 Bergen';
+    const sName = siteSettings?.studioName || studioData?.studioName || 'Studio Tenev';
+    const addr = siteSettings?.address || studioData?.address || 'Strandgaten 86\n5004 Bergen';
     const addrLines = addr
       .split('\n')
       .map((l: string) => l.trim())
       .filter(Boolean);
-    const rawOrg = studioData?.orgNumber || siteSettings?.orgNumber || '932 534 134 MVA';
+    const rawOrg = siteSettings?.orgNumber || studioData?.orgNumber || '932 534 134 MVA';
     const orgLabel = isEn ? 'Org. no.' : 'Org. nr.';
-    const mail = studioData?.contactEmail || siteSettings?.contactEmail || 'hello@studiotenev.com';
-    const ph = studioData?.contactPhone || siteSettings?.contactPhone || '+47 950 40 910';
+    const mail = siteSettings?.contactEmail || studioData?.contactEmail || 'hello@studiotenev.com';
+    const ph = siteSettings?.contactPhone || studioData?.contactPhone || '+47 950 40 910';
 
     return (
       <div className="border-t border-black pt-1.5 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
@@ -316,10 +319,10 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
 
               /* Ansatte / Teamblokk */
               if (block._type === 'teamBlock') {
-                const names: string[] = [
-                  ...(block.items || []),
-                  ...(block.members || []).map((m) => m.name).filter(Boolean),
-                ];
+                const names: string[] =
+                  block.items && block.items.length > 0
+                    ? block.items
+                    : (block.members || []).map((m) => m.name).filter(Boolean);
                 if (names.length === 0) return null;
                 const rawNoTitle =
                   block.title && block.title.toLowerCase() !== 'people' ? block.title : t('team');
@@ -395,7 +398,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                         {displayTitle}
                       </h2>
                       <p className="whitespace-pre-wrap">
-                        {renderTextWithEmail(typeof displayText === 'string' ? displayText : '')}
+                        {renderTextWithEmail(typeof displayText === 'string' ? displayText : '', lang)}
                       </p>
                     </div>
                   </div>
@@ -406,13 +409,13 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
               if (block._type === 'contactBlock') {
                 const sName =
                   block.studioName ||
-                  studioData?.studioName ||
                   siteSettings?.studioName ||
+                  studioData?.studioName ||
                   'Studio Tenev';
-                const addr = block.address || studioData?.address || siteSettings?.address;
-                const mail = block.email || studioData?.contactEmail || siteSettings?.contactEmail;
-                const ph = block.phone || studioData?.contactPhone || siteSettings?.contactPhone;
-                const insta = block.instagram || studioData?.instagram || siteSettings?.instagram;
+                const addr = block.address || siteSettings?.address || studioData?.address;
+                const mail = block.email || siteSettings?.contactEmail || studioData?.contactEmail;
+                const ph = block.phone || siteSettings?.contactPhone || studioData?.contactPhone;
+                const insta = block.instagram || siteSettings?.instagram || studioData?.instagram;
                 const displayTitle =
                   isEn && block.titleEn ? block.titleEn : block.title || t('contact');
                 const topMarginClass =

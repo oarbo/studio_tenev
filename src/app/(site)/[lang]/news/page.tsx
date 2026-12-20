@@ -8,6 +8,7 @@ import { SanityHotspot } from '@/components/SanityImage';
 import { formatTypography, renderTypography } from '@/utils/typography';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
 import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { withSanityImageParams } from '@/utils/sanityImage';
 
 export const revalidate = 3600;
 
@@ -37,6 +38,7 @@ interface NewsData {
   title: string;
   titleEn?: string;
   image?: string;
+  imageAlt?: string;
   imageLqip?: string;
   imageAspectRatio?: number;
   imageHotspot?: SanityHotspot;
@@ -77,6 +79,7 @@ export default async function NewsPage({
       title: formatTypography(n.title),
       titleEn: n.titleEn ? formatTypography(n.titleEn, 'en-GB') : undefined,
       image: n.image,
+      imageAlt: n.imageAlt,
       imageLqip: n.imageLqip,
       imageAspectRatio: n.imageAspectRatio,
       imageHotspot: n.imageHotspot,
@@ -116,7 +119,9 @@ export default async function NewsPage({
             datePublished: n.date,
             inLanguage: isEn ? 'en-GB' : 'nb-NO',
             description: (isEn ? n.summaryEn || n.summary : n.summary || n.summaryEn) || undefined,
-            image: n.image ? `${n.image}?w=1200&auto=format` : undefined,
+            image: n.image
+              ? withSanityImageParams(n.image, { w: 1200, auto: 'format' })
+              : undefined,
             url: n.link || `${newsBaseUrl}#news-${n._id}`,
             author: {
               '@type': 'Organization',

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React from 'react';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { renderTypography, formatYearRange } from '@/utils/typography';
 import { formatTeamList } from '@/utils/format';
+import { formatProjectLocation } from '@/utils/locationTranslations';
 import { getProjectTags } from './ProjectList';
 
 export interface ProjectDetailHeaderRowProps {
@@ -30,288 +30,178 @@ export interface ProjectDetailHeaderRowProps {
   };
 }
 
-export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderRowProps) {
-  const { locale, localePath, t, translateStatus, translateTag } = useLanguage();
-  const [isExpanded, setIsExpanded] = useState(false);
+interface MetadataRow {
+  key: string;
+  label: string;
+  valueNode: React.ReactNode;
+  hideOnDesktop?: boolean;
+}
 
-  const displayTitle = (locale === 'en' && project.titleEn) ? project.titleEn : project.title;
-  const displayStatus = (locale === 'en' && project.statusEn) ? project.statusEn : translateStatus(project.status);
+export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderRowProps) {
+  const { locale, t, translateStatus, translateTag } = useLanguage();
+  const lang = locale === 'en' ? 'en-GB' : 'nb';
+
+  const displayTitle = locale === 'en' && project.titleEn ? project.titleEn : project.title;
+  const displayStatus =
+    locale === 'en' && project.statusEn
+      ? translateStatus(project.statusEn)
+      : translateStatus(project.status);
   const dateStr = formatYearRange(project.startYear, project.completionYear, project.buildYear);
   const projectTags = getProjectTags({ type: project.type, use: project.use });
+  const teamFormatted = formatTeamList(project.team);
+  const locationStr = formatProjectLocation(project.location, project.country, locale);
+  const clientStr = project.client?.trim() || '';
+  const contractorStr = project.contractor?.trim() || '';
+  const photographerStr = project.photographer?.trim() || '';
+  const renderingStr = project.renderingFirm?.trim() || '';
 
   const sizeStr = project.size?.value
     ? `${project.size.value}\u00A0${(project.size.unit || 'm²').trim()}`
     : '';
 
-  // Kun sted (uten land)
-  let locationStr = '';
-  if (project.location) {
-    let locValue = project.location.trim();
-    locValue = locValue
-      .replace(/,\s*(Norge|Norway|Tyskland|Germany|Litauen|Lithuania)$/i, '')
-      .trim();
-    locationStr = locValue;
-  }
-
-  // ----------------------------------------------------
-  // STANDARDMETADATARADER (deles mellom mobil og tablet/desktop):
-  // Navn, Sted, Type, Størrelse, År, Status (tomme felter skjules)
-  // ----------------------------------------------------
-  const defaultRows: {
-    key: 'name' | 'location' | 'type' | 'size' | 'year' | 'status';
-    label: string;
-    valueNode: React.ReactNode;
-    nowrapValue?: boolean;
-  }[] = [
-    {
-      key: 'name',
-      label: t('name'),
-      valueNode: renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb'),
-    },
+  // Alle etablerte metadatafelt i fast redaksjonell rekkefølge (tomme felt skjules).
+  // På desktop (≥ 1280px) vises prosjekttittelen midtstilt i toppmenyen, så Navn-raden skjules der.
+  const rows: MetadataRow[] = [
+    ...(displayTitle?.trim()
+      ? [
+          {
+            key: 'name',
+            label: t('name'),
+            valueNode: renderTypography(displayTitle, lang),
+            hideOnDesktop: true,
+          },
+        ]
+      : []),
     ...(locationStr
       ? [
           {
-            key: 'location' as const,
+            key: 'location',
             label: t('location'),
-            valueNode: locationStr,
+            valueNode: renderTypography(locationStr, lang),
           },
         ]
       : []),
     ...(projectTags.length > 0
       ? [
           {
-            key: 'type' as const,
+            key: 'type',
             label: t('type'),
-            valueNode: (
-              <>
-                {projectTags.map((tag, idx) => (
-                  <React.Fragment key={tag}>
-                    <Link
-                      href={localePath(`/work?tag=${encodeURIComponent(tag)}`)}
-                      className="hover:underline underline-offset-4 decoration-1 transition-opacity"
-                    >
-                      {translateTag(tag)}
-                    </Link>
-                    {idx < projectTags.length - 1 ? ', ' : ''}
-                  </React.Fragment>
-                ))}
-              </>
+            valueNode: renderTypography(
+              projectTags.map((tag) => translateTag(tag)).join(', '),
+              lang
             ),
-          },
-        ]
-      : []),
-    ...(sizeStr
-      ? [
-          {
-            key: 'size' as const,
-            label: t('size'),
-            valueNode: <span className="tabular-nums">{sizeStr}</span>,
-            nowrapValue: true,
-          },
-        ]
-      : []),
-    ...(dateStr
-      ? [
-          {
-            key: 'year' as const,
-            label: t('year'),
-            valueNode: <span className="tabular-nums">{dateStr}</span>,
-            nowrapValue: true,
-          },
-        ]
-      : []),
-    ...(displayStatus?.trim()
-      ? [
-          {
-            key: 'status' as const,
-            label: t('status'),
-            valueNode: displayStatus.trim(),
-          },
-        ]
-      : []),
-  ];
-
-  // ----------------------------------------------------
-  // 2. Ekstra rader (skjult default, foldes ut med "Les mer"):
-  // Oppdragsgiver, Team, Entreprenør, Foto, Illustrasjon etc.
-  // ----------------------------------------------------
-  const teamFormatted = formatTeamList(project.team);
-
-  const extraMobileRows: { label: string; valueNode: React.ReactNode }[] = [
-    ...(project.client
-      ? [
-          {
-            label: t('client'),
-            valueNode: project.client,
           },
         ]
       : []),
     ...(teamFormatted
       ? [
           {
+            key: 'team',
             label: t('team'),
-            valueNode: teamFormatted,
+            valueNode: renderTypography(teamFormatted, lang),
           },
         ]
       : []),
-    ...(project.contractor
+    ...(clientStr
       ? [
           {
+            key: 'client',
+            label: t('client'),
+            valueNode: renderTypography(clientStr, lang),
+          },
+        ]
+      : []),
+    ...(sizeStr
+      ? [
+          {
+            key: 'size',
+            label: t('size'),
+            valueNode: <span className="tabular-nums">{sizeStr}</span>,
+          },
+        ]
+      : []),
+    ...(dateStr
+      ? [
+          {
+            key: 'year',
+            label: t('year'),
+            valueNode: <span className="tabular-nums">{dateStr}</span>,
+          },
+        ]
+      : []),
+    ...(displayStatus?.trim()
+      ? [
+          {
+            key: 'status',
+            label: t('status'),
+            valueNode: displayStatus.trim(),
+          },
+        ]
+      : []),
+    ...(contractorStr
+      ? [
+          {
+            key: 'contractor',
             label: t('contractor'),
-            valueNode: project.contractor,
+            valueNode: renderTypography(contractorStr, lang),
           },
         ]
       : []),
-    ...(project.photographer
+    ...(photographerStr
       ? [
           {
+            key: 'photographer',
             label: t('photographer'),
-            valueNode: project.photographer,
+            valueNode: renderTypography(photographerStr, lang),
           },
         ]
       : []),
-    ...(project.renderingFirm
+    ...(renderingStr
       ? [
           {
+            key: 'rendering',
             label: t('rendering'),
-            valueNode: project.renderingFirm,
+            valueNode: renderTypography(renderingStr, lang),
           },
         ]
       : []),
   ];
 
-  const hasExtraRows = extraMobileRows.length > 0;
+  if (rows.length === 0) return null;
+
+  const firstRowHiddenOnDesktop = Boolean(rows[0]?.hideOnDesktop);
 
   return (
-    <div className="w-full px-side-padding text-[1.125rem] md:text-[1rem] text-black">
-      {/* ----------------------------------------------------
-          MOBILVISNING (< 768px):
-          Tabell med Name <tab> input, linje, type <tab> input osv.
-          Venstrejustert tag (label) og høyrejustert input (value).
-          Samme skriftstørrelse som brødtekst (1.125rem) og 100% sort.
-          ---------------------------------------------------- */}
-      <div className="flex md:hidden flex-col w-full font-normal">
-        {/* Standardrader */}
-        {defaultRows.map((row, idx) => (
-          <div key={row.key} className="w-full">
-            <div className="w-full border-t border-black" />
-            <div className="w-full flex justify-between items-baseline gap-4 py-1.5 text-left text-black">
-              <span className="flex-shrink-0 text-left text-black font-normal">
-                {row.label}
-              </span>
-              <span className="text-right text-black font-normal">
-                {row.valueNode}
-              </span>
-            </div>
-            {/* Avsluttende linje under siste standardrad */}
-            {idx === defaultRows.length - 1 && (
-              <div className="w-full border-t border-black" />
-            )}
-          </div>
-        ))}
+    <div className="w-full px-side-padding text-[1.125rem] md:text-[1rem] leading-tight text-black">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-fm-1">
+        <div className="md:col-span-12 xl:col-start-3 xl:col-span-8">
+          <div className="text-measure">
+            <dl className="w-full font-normal">
+              {rows.map((row, idx) => {
+                const borderClass =
+                  idx === 0
+                    ? ''
+                    : idx === 1 && firstRowHiddenOnDesktop
+                    ? 'border-t border-black xl:border-t-0'
+                    : 'border-t border-black';
 
-        {/* Ekstrarader (glir mykt ned ved ekspansjon) */}
-        {hasExtraRows && (
-          <div
-            className={`w-full grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              isExpanded
-                ? 'grid-rows-[1fr] opacity-100'
-                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-            }`}
-          >
-            <div className="overflow-hidden min-h-0">
-              <div className="flex flex-col w-full font-normal">
-                {extraMobileRows.map((row) => (
-                  <div key={row.label} className="w-full">
-                    <div className="w-full flex justify-between items-baseline gap-4 py-1.5 text-left text-black">
-                      <span className="flex-shrink-0 text-left text-black font-normal">
-                        {row.label}
-                      </span>
-                      <span className="text-right text-black font-normal">
-                        {row.valueNode}
-                      </span>
-                    </div>
-                    <div className="w-full border-t border-black" />
+                return (
+                  <div
+                    key={row.key}
+                    className={`${borderClass} pt-[0.32rem] pb-[calc(0.28rem+4px)] md:pt-[0.24rem] md:pb-[calc(0.18rem+4px)] flex justify-between items-baseline gap-4 md:grid md:grid-cols-4 md:gap-x-fm-1 md:items-baseline ${
+                      row.hideOnDesktop ? 'xl:hidden' : ''
+                    }`}
+                  >
+                    <dt className="shrink-0 md:col-span-1 min-w-0 font-normal leading-tight text-left text-black">
+                      {row.label}
+                    </dt>
+                    <dd className="min-w-0 md:col-span-3 font-normal leading-tight text-right md:text-left text-black">
+                      {row.valueNode}
+                    </dd>
                   </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Høyrejustert "Les mer"-knapp med mindre skriftstørrelse og pil */}
-        {hasExtraRows && (
-          <div className="w-full flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={() => setIsExpanded(!isExpanded)}
-              aria-expanded={isExpanded}
-              className="flex items-center gap-1.5 text-[calc(1rem-3px)] text-black hover:opacity-70 transition-opacity cursor-pointer py-1"
-            >
-              <span>
-                {isExpanded
-                  ? (locale === 'en' ? 'Show less' : 'Mindre')
-                  : (locale === 'en' ? 'Read more' : 'Les mer')}
-              </span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={`transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ----------------------------------------------------
-          TABLET OG DESKTOP (≥ 768px):
-          Semantisk tabell med kun utfylte kolonner:
-          Navn, Sted, Type, Størrelse, År, Status.
-          Alt er venstrejustert, og overskrift + verdi deler
-          alltid nøyaktig samme kolonnebredder.
-          ---------------------------------------------------- */}
-      <div className="hidden md:block w-full">
-        <div className="grid grid-cols-12 gap-x-fm-1">
-          <div className="col-span-12 xl:col-start-3 xl:col-span-8">
-            <table className="w-full border-collapse table-auto text-left font-normal">
-              <thead>
-                <tr>
-                  {defaultRows.map((col, idx) => (
-                    <th
-                      key={col.key}
-                      scope="col"
-                      className={`pb-1.5 border-b border-black font-normal text-left whitespace-nowrap align-bottom ${
-                        idx < defaultRows.length - 1 ? 'pr-3 lg:pr-4 xl:pr-3 2xl:pr-5' : 'pr-0'
-                      }`}
-                    >
-                      {col.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  {defaultRows.map((col, idx) => (
-                    <td
-                      key={col.key}
-                      className={`pt-1.5 pb-[calc(0.5*var(--fm))] font-normal text-left align-top ${
-                        col.nowrapValue ? 'whitespace-nowrap' : ''
-                      } ${idx < defaultRows.length - 1 ? 'pr-3 lg:pr-4 xl:pr-3 2xl:pr-5' : 'pr-0'}`}
-                    >
-                      {col.valueNode}
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
+                );
+              })}
+            </dl>
           </div>
         </div>
       </div>

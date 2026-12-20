@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import '../../globals.css';
-import DevGridOverlayLoader from '@/components/DevGridOverlayLoader';
 import { LanguageProvider } from '@/i18n/LanguageContext';
 import { WorkCategoryProvider } from '@/context/WorkCategoryContext';
 import {
@@ -12,6 +11,7 @@ import {
   buildLanguageAlternates,
 } from '@/i18n/routing';
 import { getSiteSettings } from '@/sanity/client';
+import { withSanityImageParams } from '@/utils/sanityImage';
 
 export const revalidate = 3600;
 
@@ -30,7 +30,13 @@ export async function generateMetadata({
   const settings = await getSiteSettings();
 
   const ogImageUrl = settings?.defaultOgImage
-    ? `${settings.defaultOgImage}?w=1200&h=630&fit=crop&auto=format&q=85`
+    ? withSanityImageParams(settings.defaultOgImage, {
+        w: 1200,
+        h: 630,
+        fit: 'crop',
+        auto: 'format',
+        q: 85,
+      })
     : undefined;
   const ogImages = ogImageUrl
     ? [
@@ -111,9 +117,7 @@ export default async function SiteRootLayout({
   }
 
   const isEn = lang === 'en';
-  const isDev = process.env.NODE_ENV === 'development';
   const settings = await getSiteSettings();
-  const showGridOverlay = isDev && settings?.showGridOverlay === true;
 
   const basePlaces = isEn
     ? ['Bergen', 'Vestland', 'Oslo', 'Geilo', 'Tjøme', 'Stavanger', 'Norway', 'Scandinavia', 'Europe']
@@ -165,10 +169,12 @@ export default async function SiteRootLayout({
     )
   );
 
-  const rawTeamNames: string[] = [
-    ...(Array.isArray(settings?.teamItems) ? settings.teamItems : []),
-    ...(Array.isArray(settings?.teamMembers) ? settings.teamMembers : []),
-  ];
+  const rawTeamNames: string[] =
+    Array.isArray(settings?.teamItems) && settings.teamItems.length > 0
+      ? settings.teamItems
+      : Array.isArray(settings?.teamMembers)
+      ? settings.teamMembers
+      : [];
   const uniqueEmployees = Array.from(
     new Set(
       rawTeamNames
@@ -185,8 +191,16 @@ export default async function SiteRootLayout({
           .filter(Boolean)
       : [];
   const streetAddress = addrLines[0] || 'Strandgaten 86';
+  const postalMatch = addrLines[1]?.match(/^(\d{4})\s+(.+)$/);
+  const postalCode = postalMatch?.[1] || '5004';
+  const addressLocality = postalMatch?.[2]?.trim() || 'Bergen';
   const orgImageUrl = settings?.defaultOgImage
-    ? `${settings.defaultOgImage}?w=1200&h=630&fit=crop&auto=format`
+    ? withSanityImageParams(settings.defaultOgImage, {
+        w: 1200,
+        h: 630,
+        fit: 'crop',
+        auto: 'format',
+      })
     : undefined;
 
   // Gyldig Schema.org @graph (LocalBusiness + Organization med additionalType + WebSite)
@@ -247,8 +261,8 @@ export default async function SiteRootLayout({
         address: {
           '@type': 'PostalAddress',
           streetAddress,
-          postalCode: '5004',
-          addressLocality: 'Bergen',
+          postalCode,
+          addressLocality,
           addressRegion: 'Vestland',
           addressCountry: 'NO',
         },
@@ -284,10 +298,14 @@ export default async function SiteRootLayout({
             : 'Norske arkitekters landsforbund',
           alternateName: 'NAL',
         },
-        sameAs: [
-          settings?.instagram || 'https://www.instagram.com/studiotenev',
-          'https://no.linkedin.com/company/studio-tenev',
-        ].filter(Boolean),
+        sameAs: Array.from(
+          new Set(
+            [
+              settings?.instagram || 'https://www.instagram.com/studiotenev',
+              settings?.linkedin || 'https://no.linkedin.com/company/studio-tenev',
+            ].filter((url): url is string => Boolean(url && url.trim()))
+          )
+        ),
       },
       {
         '@type': 'WebSite',
@@ -321,7 +339,6 @@ export default async function SiteRootLayout({
         >
           <WorkCategoryProvider>
             {children}
-            {showGridOverlay && <DevGridOverlayLoader />}
           </WorkCategoryProvider>
         </LanguageProvider>
       </body>

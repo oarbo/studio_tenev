@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { SITE_URL, buildLanguageAlternates, localizePath } from '@/i18n/routing';
 import type { Locale } from '@/i18n/translations';
 import { getSiteSettings } from '@/sanity/client';
+import { withSanityImageParams } from '@/utils/sanityImage';
 
 export interface OgImageInput {
   url?: string;
@@ -24,7 +25,7 @@ export async function resolveOgImage(
   if (!url) return undefined;
 
   const optimizedUrl = url.includes('cdn.sanity.io')
-    ? `${url}?w=1200&h=630&fit=crop&auto=format&q=85`
+    ? withSanityImageParams(url, { w: 1200, h: 630, fit: 'crop', auto: 'format', q: 85 })
     : url;
 
   return {

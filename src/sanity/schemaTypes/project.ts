@@ -1,7 +1,15 @@
 import { defineType, defineField } from 'sanity';
 import AutocompleteStringInput from '../components/AutocompleteStringInput';
+import ArrayTagsAutocompleteInput from '../components/ArrayTagsAutocompleteInput';
 import BulkMediaSelectInput from '../components/BulkMediaSelectInput';
-import { TranslateStringInput, TranslateTextInput, TranslateBlockInput, StatusEnInput } from '../components/TranslateInputs';
+import MultiNameTagsInput from '../components/MultiNameTagsInput';
+import CoverImagePickerInput from '../components/CoverImagePickerInput';
+import {
+  BilingualField,
+  TranslateStringInput,
+  TranslateTextInput,
+  TranslateBlockInput,
+} from '../components/TranslateInputs';
 
 const currentYear = new Date().getFullYear();
 const yearOptions = [];
@@ -13,123 +21,68 @@ export const projectType = defineType({
   name: 'project',
   title: 'Prosjekt',
   type: 'document',
+  groups: [
+    { name: 'content', title: 'Prosjektside', default: true },
+    { name: 'overview', title: 'Oversikt & Forside' },
+    { name: 'seo', title: 'SEO' },
+  ],
   fieldsets: [
-    {
-      name: 'landingMediaGroup',
-      title: 'Alternativ forside-visning (Forside-grid)',
-      options: { columns: 2 }
-    },
-    {
-      name: 'visibilityGroup',
-      title: 'Synlighet i oversikter på Work-siden',
-      options: { columns: 2 }
-    },
-    {
-      name: 'summaryGroup',
-      title: 'Kort prosjektbeskrivelse for Work-oversikten',
-      options: { columns: 2 }
-    },
     {
       name: 'titleGroup',
       title: 'Tittel',
-      options: { columns: 2 }
+      options: { columns: 2 },
     },
     {
-      name: 'statusGroup',
-      title: 'Status',
-      options: { columns: 2 }
+      name: 'locationGroup',
+      title: 'Sted',
+      description: 'Land og kjente stedsnavn oversettes automatisk til engelsk (f.eks. Norge → Norway, Köln → Cologne).',
+      options: { columns: 2 },
     },
     {
       name: 'years',
-      title: 'Prosjektår',
-      options: { columns: 2 }
-    }
+      title: 'År',
+      options: { columns: 2 },
+    },
+    {
+      name: 'creditsGroup',
+      title: 'Kreditering (Valgfritt)',
+      description: 'Vises nederst i metadata-listen på prosjektsiden når feltene er fylt ut.',
+      options: { collapsible: true, collapsed: false },
+    },
+    {
+      name: 'coverImageGroup',
+      title: 'Visningsbilde (Desktop & Mobil)',
+      description: 'Valgfritt. Lar deg velge eget hovedbilde for desktop og mobil. Hvis feltene står tomme, brukes første bilde i Toppkarusellen på desktop og første portrettbilde på mobil.',
+      options: { columns: 2 },
+    },
+    {
+      name: 'summaryGroup',
+      title: 'Kort prosjektbeskrivelse for /work-listen (Valgfritt)',
+      description: 'La stå tomt for å hente første tekstblokk fra Sidebyggeren automatisk.',
+      options: { columns: 2 },
+    },
+    {
+      name: 'visibilityGroup',
+      title: 'Synlighet på /work',
+      options: { columns: 2 },
+    },
+    {
+      name: 'landingMediaGroup',
+      title: 'Alternativ forside-visning (Forside-grid, valgfritt)',
+      options: { columns: 2, collapsible: true, collapsed: true },
+    },
   ],
   fields: [
-    defineField({
-      name: 'coverImage',
-      title: 'Representasjonsbilde (Hovedbilde for oversikter)',
-      description: 'Hovedbildet som representerer prosjektet i karuseller, prosjektlister og oversikter.',
-      type: 'image',
-      options: {
-        hotspot: true,
-      },
-      fields: [
-        defineField({
-          name: 'alt',
-          type: 'string',
-          title: 'Alternativ tekst (for SEO og tilgjengelighet)',
-        })
-      ]
-    }),
-    defineField({
-      name: 'landingImage',
-      title: 'Alternativt bilde for landingssiden',
-      type: 'image',
-      fieldset: 'landingMediaGroup',
-      options: {
-        hotspot: true,
-      },
-      fields: [
-        defineField({
-          name: 'alt',
-          type: 'string',
-          title: 'Alternativ tekst',
-        })
-      ]
-    }),
-    defineField({
-      name: 'landingVideo',
-      title: 'Alternativ video for landingssiden',
-      type: 'file',
-      fieldset: 'landingMediaGroup',
-      options: {
-        accept: 'video/mp4'
-      },
-      fields: [
-        defineField({
-          name: 'alt',
-          type: 'string',
-          title: 'Alternativ tekst',
-        })
-      ]
-    }),
-    defineField({
-      name: 'hideFromOverview',
-      title: 'Skjul fra liste',
-      type: 'boolean',
-      fieldset: 'visibilityGroup',
-      initialValue: false,
-    }),
-    defineField({
-      name: 'hideFromCarousel',
-      title: 'Skjul fra slides',
-      type: 'boolean',
-      fieldset: 'visibilityGroup',
-      initialValue: false,
-    }),
-    defineField({
-      name: 'summary',
-      title: 'Norsk',
-      type: 'text',
-      rows: 4,
-      fieldset: 'summaryGroup',
-      components: { input: TranslateTextInput },
-    }),
-    defineField({
-      name: 'summaryEn',
-      title: 'Engelsk',
-      type: 'text',
-      rows: 4,
-      fieldset: 'summaryGroup',
-      components: { input: TranslateTextInput },
-    }),
+    // =========================================================
+    // 1. TOPP: TITTEL, SLUG & HOVEDKATEGORI
+    // =========================================================
     defineField({
       name: 'title',
       title: 'Norsk',
       type: 'string',
       fieldset: 'titleGroup',
-      components: { input: TranslateStringInput },
+      group: ['content', 'overview'],
+      components: { field: BilingualField, input: TranslateStringInput },
       validation: (Rule) => Rule.required(),
     }),
     defineField({
@@ -137,13 +90,15 @@ export const projectType = defineType({
       title: 'Engelsk',
       type: 'string',
       fieldset: 'titleGroup',
-      components: { input: TranslateStringInput },
+      group: ['content', 'overview'],
+      components: { field: BilingualField, input: TranslateStringInput },
     }),
     defineField({
       name: 'slug',
-      title: 'Slug',
+      title: 'Slug (URL)',
       type: 'slug',
-      description: 'Genereres automatisk fra tittelen ved å klikke Generate.',
+      group: 'content',
+      description: 'Nettadressen til prosjektsiden (f.eks. studiotenev.com/work/geilo). Klikk «Generate» for å lage den automatisk fra tittelen – unngå å endre den etter publisering så lenker ikke brytes.',
       options: {
         source: 'title',
         maxLength: 96,
@@ -151,9 +106,31 @@ export const projectType = defineType({
       validation: (Rule) => Rule.required(),
     }),
     defineField({
+      name: 'category',
+      title: 'Hovedkategori (filter på /work)',
+      type: 'string',
+      group: ['content', 'overview'],
+      options: {
+        list: [
+          { title: 'Bolig', value: 'bolig' },
+          { title: 'Næring', value: 'naering' },
+          { title: 'Destinasjonsutvikling', value: 'destinasjonsutvikling' },
+        ],
+        layout: 'radio',
+        direction: 'horizontal',
+      },
+      validation: (Rule) => Rule.required(),
+    }),
+
+    // =========================================================
+    // 2. TOPPKARUSELL (Øverst på prosjektsiden)
+    // =========================================================
+    defineField({
       name: 'carouselMedia',
-      title: 'Prosjektkarusell (Bilder og video)',
+      title: 'Toppkarusell (Bilder og video)',
+      description: 'Bildene og/eller videoene som vises øverst på prosjektsiden. Første bilde brukes automatisk som desktop-visningsbilde og første portrettbilde som mobil-visningsbilde (kan overstyres under Oversikt & Forside).',
       type: 'array',
+      group: 'content',
       components: { input: BulkMediaSelectInput },
       options: {
         sortable: true,
@@ -163,23 +140,32 @@ export const projectType = defineType({
           type: 'image',
           title: 'Bilde',
           options: { hotspot: true },
+          fieldsets: [
+            {
+              name: 'captionGroup',
+              title: 'Bildetekst / Caption',
+              options: { columns: 2 },
+            },
+          ],
           fields: [
             defineField({
               name: 'alt',
               type: 'string',
-              title: 'Alternativ tekst (for SEO og tilgjengelighet)',
+              title: 'Alternativ tekst (SEO og tilgjengelighet)',
             }),
             defineField({
               name: 'caption',
               type: 'string',
-              title: 'Bildetekst (Norsk)',
-              components: { input: TranslateStringInput },
+              title: 'Norsk',
+              fieldset: 'captionGroup',
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'captionEn',
               type: 'string',
-              title: 'Bildetekst (Engelsk)',
-              components: { input: TranslateStringInput },
+              title: 'Engelsk',
+              fieldset: 'captionGroup',
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
           ],
           preview: {
@@ -256,65 +242,108 @@ export const projectType = defineType({
         },
       ],
     }),
+
+    // =========================================================
+    // 3. METADATA-LISTEN (Samme rekkefølge som på prosjektsiden)
+    //    Sted (Stedsnavn + Land) → Type → Team → Oppdragsgiver → Størrelse → År → Status
+    // =========================================================
+    defineField({
+      name: 'location',
+      title: 'Stedsnavn',
+      placeholder: 'f.eks. Geilo',
+      type: 'string',
+      fieldset: 'locationGroup',
+      group: 'content',
+      components: { input: AutocompleteStringInput },
+    }),
+    defineField({
+      name: 'country',
+      title: 'Land',
+      placeholder: 'f.eks. Norge',
+      type: 'string',
+      fieldset: 'locationGroup',
+      group: 'content',
+      initialValue: 'Norge',
+      components: { input: AutocompleteStringInput },
+    }),
+    defineField({
+      name: 'type',
+      title: 'Type / Tags',
+      description: 'F.eks. Enebolig, Hytte, Transformasjon, Klinikk, Museum. Skriv og trykk Enter.',
+      type: 'array',
+      group: 'content',
+      of: [{ type: 'string' }],
+      components: { input: ArrayTagsAutocompleteInput },
+    }),
+    defineField({
+      name: 'team',
+      title: 'Team',
+      description: 'Teammedlemmer på prosjektet (vises som «Navn 1, Navn 2 & Navn 3»). Skriv navn og trykk Enter.',
+      type: 'array',
+      group: 'content',
+      of: [{ type: 'string' }],
+      components: { input: ArrayTagsAutocompleteInput },
+    }),
+    defineField({
+      name: 'client',
+      title: 'Oppdragsgiver (Client)',
+      description: 'Skriv navn og trykk Enter for å legge til én eller flere oppdragsgivere.',
+      placeholder: 'Skriv navn og trykk Enter...',
+      type: 'string',
+      group: 'content',
+      components: { input: MultiNameTagsInput },
+    }),
+    defineField({
+      name: 'size',
+      title: 'Størrelse (Size)',
+      type: 'object',
+      group: 'content',
+      options: { columns: 2 },
+      fields: [
+        {
+          name: 'value',
+          title: 'Areal',
+          type: 'number',
+          placeholder: 'f.eks. 250',
+          validation: (Rule) => Rule.min(0).error('Areal kan ikke være negativt.'),
+        },
+        {
+          name: 'unit',
+          title: 'Måleenhet',
+          type: 'string',
+          initialValue: ' m²',
+          readOnly: true,
+        },
+      ],
+    }),
     defineField({
       name: 'startYear',
       title: 'Startår',
       type: 'number',
       fieldset: 'years',
+      group: 'content',
       initialValue: currentYear,
       options: {
         list: yearOptions,
-        layout: 'dropdown'
-      }
+        layout: 'dropdown',
+      },
     }),
     defineField({
       name: 'completionYear',
-      title: 'Ferdigstillelsesår / Sluttår',
+      title: 'Sluttår',
       type: 'number',
       fieldset: 'years',
+      group: 'content',
       options: {
         list: yearOptions,
-        layout: 'dropdown'
-      }
-    }),
-    defineField({
-      name: 'category',
-      title: 'Hovedkategori',
-      type: 'string',
-      options: {
-        list: [
-          { title: 'Bolig', value: 'bolig' },
-          { title: 'Næring', value: 'naering' },
-          { title: 'Destinasjonsutvikling', value: 'destinasjonsutvikling' },
-        ],
-        layout: 'radio',
+        layout: 'dropdown',
       },
-      validation: (Rule) => Rule.required(),
-    }),
-    defineField({
-      name: 'type',
-      title: 'Undertype / Tags',
-      type: 'array',
-      of: [{ type: 'string' }],
-      options: {
-        layout: 'tags'
-      }
-    }),
-    defineField({
-      name: 'use',
-      title: 'Bruk / Formål (utgått – slått sammen med Type)',
-      type: 'array',
-      of: [{ type: 'string' }],
-      hidden: true,
-      options: {
-        layout: 'tags'
-      }
     }),
     defineField({
       name: 'status',
-      title: 'Norsk',
+      title: 'Status',
       type: 'string',
-      fieldset: 'statusGroup',
+      group: 'content',
       options: {
         list: [
           { title: 'Ferdigstilt', value: 'Ferdigstilt' },
@@ -324,96 +353,52 @@ export const projectType = defineType({
           { title: 'I prosjektering', value: 'I prosjektering' },
           { title: 'Konkurranse', value: 'Konkurranse' },
           { title: 'Konsept', value: 'Konsept' },
-          { title: 'Ideprosjekt', value: 'Ideprosjekt' },
+          { title: 'Idéprosjekt', value: 'Ideprosjekt' },
           { title: 'Ikke realisert', value: 'Ikke realisert' },
-          { title: 'Fiktivt', value: 'Fiktivt' }
         ],
-        layout: 'dropdown'
-      }
-    }),
-    defineField({
-      name: 'statusEn',
-      title: 'Engelsk (Vises automatisk)',
-      type: 'string',
-      fieldset: 'statusGroup',
-      components: { input: StatusEnInput },
-    }),
-    defineField({
-      name: 'location',
-      title: 'Sted',
-      type: 'string',
-      components: { input: AutocompleteStringInput }
-    }),
-    defineField({
-      name: 'country',
-      title: 'Land',
-      type: 'string',
-      initialValue: 'Norge',
-      hidden: true,
-      components: { input: AutocompleteStringInput }
-    }),
-    defineField({
-      name: 'client',
-      title: 'Oppdragsgiver',
-      type: 'string',
-      components: { input: AutocompleteStringInput }
+        layout: 'dropdown',
+      },
     }),
     defineField({
       name: 'contractor',
-      title: 'Entreprenør',
+      title: 'Entreprenør (Contractor)',
+      description: 'Skriv navn og trykk Enter for å legge til én eller flere entreprenører.',
+      placeholder: 'Skriv navn og trykk Enter...',
       type: 'string',
-      components: { input: AutocompleteStringInput }
+      fieldset: 'creditsGroup',
+      group: 'content',
+      components: { input: MultiNameTagsInput },
     }),
     defineField({
       name: 'photographer',
-      title: 'Fotograf',
-      description: 'Navn på fotograf for prosjektet (vises som «Fotograf: ...» i metalisten).',
+      title: 'Fotograf (Photographer)',
+      description: 'Skriv navn og trykk Enter for å legge til én eller flere fotografer.',
+      placeholder: 'Skriv navn og trykk Enter...',
       type: 'string',
-      components: { input: AutocompleteStringInput }
+      fieldset: 'creditsGroup',
+      group: 'content',
+      components: { input: MultiNameTagsInput },
     }),
     defineField({
       name: 'renderingFirm',
-      title: 'Rendring',
-      description: 'Navn på rendringsfirma eller illustratør (vises som «Rendring: ...» i metalisten).',
+      title: 'Rendring (Rendering)',
+      description: 'Skriv navn og trykk Enter for å legge til én eller flere rendringsstudioer/illustratører.',
+      placeholder: 'Skriv navn og trykk Enter...',
       type: 'string',
-      components: { input: AutocompleteStringInput }
+      fieldset: 'creditsGroup',
+      group: 'content',
+      components: { input: MultiNameTagsInput },
     }),
-    defineField({
-      name: 'team',
-      title: 'Team',
-      description: 'Teammedlemmer på prosjektet. Vises som «Team: Navn 1, Navn 2 & Navn 3» nederst i metalisten.',
-      type: 'array',
-      of: [{ type: 'string' }],
-      options: {
-        layout: 'tags'
-      }
-    }),
-    defineField({
-      name: 'size',
-      title: 'Størrelse',
-      type: 'object',
-      options: { columns: 2 },
-      fields: [
-        { 
-          name: 'value', 
-          title: 'Areal', 
-          type: 'number',
-          placeholder: 'f.eks. 250' 
-        },
-        {
-          name: 'unit',
-          title: 'Måleenhet',
-          type: 'string',
-          initialValue: ' m²',
-          readOnly: true,
-        }
-      ]
-    }),
+
+    // =========================================================
+    // 4. SIDEBYGGER (Brødtekst, nyheter, bilder, kolonner, karuseller)
+    // =========================================================
     defineField({
       name: 'contentBlocks',
       title: 'Sidebygger',
-      description: 'Bygg prosjektsiden ved å legge til tekst, bilder (med størrelse), autoplay-videoer og karuseller/slideshows. Blokker kan flyttes opp og ned.',
+      description: 'Bygg innholdet under metadata-listen: tekst, nyhetsliste, bilder, kolonner, autoplay-videoer og karuseller. Blokker kan dras opp og ned.',
       type: 'array',
+      group: 'content',
       of: [
         {
           type: 'object',
@@ -437,21 +422,21 @@ export const projectType = defineType({
               title: 'Norsk',
               type: 'string',
               fieldset: 'titleGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'titleEn',
               title: 'Engelsk',
               type: 'string',
               fieldset: 'titleGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'text',
               title: 'Norsk',
               type: 'array',
               fieldset: 'textGroup',
-              components: { input: TranslateBlockInput },
+              components: { field: BilingualField, input: TranslateBlockInput },
               of: [{ type: 'block' }]
             }),
             defineField({
@@ -459,7 +444,7 @@ export const projectType = defineType({
               title: 'Engelsk',
               type: 'array',
               fieldset: 'textGroup',
-              components: { input: TranslateBlockInput },
+              components: { field: BilingualField, input: TranslateBlockInput },
               of: [{ type: 'block' }]
             }),
             defineField({
@@ -519,14 +504,14 @@ export const projectType = defineType({
               title: 'Norsk',
               type: 'string',
               fieldset: 'captionGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'captionEn',
               title: 'Engelsk',
               type: 'string',
               fieldset: 'captionGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'size',
@@ -588,14 +573,14 @@ export const projectType = defineType({
               title: 'Norsk',
               type: 'string',
               fieldset: 'captionGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'captionEn',
               title: 'Engelsk',
               type: 'string',
               fieldset: 'captionGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'size',
@@ -650,14 +635,14 @@ export const projectType = defineType({
               title: 'Norsk',
               type: 'string',
               fieldset: 'titleGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'titleEn',
               title: 'Engelsk',
               type: 'string',
               fieldset: 'titleGroup',
-              components: { input: TranslateStringInput },
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'singleSlide',
@@ -686,21 +671,29 @@ export const projectType = defineType({
                   type: 'image',
                   title: 'Bilde',
                   options: { hotspot: true },
+                  fieldsets: [
+                    {
+                      name: 'captionGroup',
+                      title: 'Bildetekst / Caption',
+                      options: { columns: 2 },
+                    },
+                  ],
                   fields: [
                     defineField({
                       name: 'size',
                       title: 'Bildestørrelse',
-                      description: 'Standard bruker karusellens faste høyde. Du kan også sette bildet til fullskjerm eller kolonnebredde.',
+                      description: 'Standard bruker karusellens faste høyde. Du kan også velge egendefinert størrelse eller fullskjerm.',
                       type: 'string',
                       initialValue: 'default',
                       options: {
                         list: [
                           { title: 'Standard (Karusellhøyde, proporsjonal bredde)', value: 'default' },
-                          { title: '8 kolonner (Stor)', value: 'large' },
-                          { title: '6 kolonner (Medium)', value: 'medium' },
-                          { title: '4 kolonner (Liten)', value: 'small' },
-                          { title: '2 kolonner (Ekstra liten)', value: 'xsmall' },
-                          { title: 'Fullskjerm (Full bredde helt ut til kantene)', value: 'full' },
+                          { title: 'Stor', value: 'large' },
+                          { title: 'Medium', value: 'medium' },
+                          { title: 'Liten', value: 'small' },
+                          { title: 'Ekstra liten', value: 'xsmall' },
+                          { title: 'Fullskjerm – bredde (Full bredde ut til venstre og høyre kant)', value: 'full' },
+                          { title: 'Fullskjerm – høyde (Full høyde ut til topp og bunn, for høydeformater)', value: 'fullHeight' },
                         ],
                         layout: 'radio',
                       },
@@ -708,17 +701,21 @@ export const projectType = defineType({
                     defineField({
                       name: 'alt',
                       type: 'string',
-                      title: 'Alternativ tekst / Tittel',
+                      title: 'Alternativ tekst (SEO og tilgjengelighet)',
                     }),
                     defineField({
                       name: 'caption',
                       type: 'string',
-                      title: 'Bildetekst (Norsk)',
+                      title: 'Norsk',
+                      fieldset: 'captionGroup',
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                     defineField({
                       name: 'captionEn',
                       type: 'string',
-                      title: 'Bildetekst (Engelsk)',
+                      title: 'Engelsk',
+                      fieldset: 'captionGroup',
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                   ],
                   preview: {
@@ -730,11 +727,12 @@ export const projectType = defineType({
                     },
                     prepare(selection) {
                       const sizeMap: Record<string, string> = {
-                        full: 'Fullskjerm',
-                        large: '8 kol',
-                        medium: '6 kol',
-                        small: '4 kol',
-                        xsmall: '2 kol',
+                        full: 'Full bredde',
+                        fullHeight: 'Full høyde',
+                        large: 'Stor',
+                        medium: 'Medium',
+                        small: 'Liten',
+                        xsmall: 'Ekstra liten',
                         default: 'Standard',
                       };
                       const sizeName = sizeMap[selection.size] || 'Standard';
@@ -754,17 +752,18 @@ export const projectType = defineType({
                     defineField({
                       name: 'size',
                       title: 'Videostørrelse',
-                      description: 'Standard bruker karusellens faste høyde. Du kan også sette videoen til fullskjerm eller kolonnebredde.',
+                      description: 'Standard bruker karusellens faste høyde. Du kan også velge egendefinert størrelse eller fullskjerm.',
                       type: 'string',
                       initialValue: 'default',
                       options: {
                         list: [
                           { title: 'Standard (Karusellhøyde, proporsjonal bredde)', value: 'default' },
-                          { title: '8 kolonner (Stor)', value: 'large' },
-                          { title: '6 kolonner (Medium)', value: 'medium' },
-                          { title: '4 kolonner (Liten)', value: 'small' },
-                          { title: '2 kolonner (Ekstra liten)', value: 'xsmall' },
-                          { title: 'Fullskjerm (Full bredde helt ut til kantene)', value: 'full' },
+                          { title: 'Stor', value: 'large' },
+                          { title: 'Medium', value: 'medium' },
+                          { title: 'Liten', value: 'small' },
+                          { title: 'Ekstra liten', value: 'xsmall' },
+                          { title: 'Fullskjerm – bredde (Full bredde ut til venstre og høyre kant)', value: 'full' },
+                          { title: 'Fullskjerm – høyde (Full høyde ut til topp og bunn, for høydeformater)', value: 'fullHeight' },
                         ],
                         layout: 'radio',
                       },
@@ -813,11 +812,12 @@ export const projectType = defineType({
                     },
                     prepare(selection) {
                       const sizeMap: Record<string, string> = {
-                        full: 'Fullskjerm',
-                        large: '8 kol',
-                        medium: '6 kol',
-                        small: '4 kol',
-                        xsmall: '2 kol',
+                        full: 'Full bredde',
+                        fullHeight: 'Full høyde',
+                        large: 'Stor',
+                        medium: 'Medium',
+                        small: 'Liten',
+                        xsmall: 'Ekstra liten',
                         default: 'Standard',
                       };
                       const sizeName = sizeMap[selection.size] || 'Standard';
@@ -1014,14 +1014,14 @@ export const projectType = defineType({
                       title: 'Norsk',
                       type: 'string',
                       fieldset: 'captionGroup',
-                      components: { input: TranslateStringInput },
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                     defineField({
                       name: 'captionEn',
                       title: 'Engelsk',
                       type: 'string',
                       fieldset: 'captionGroup',
-                      components: { input: TranslateStringInput },
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                     defineField({
                       name: 'aspectRatio',
@@ -1073,14 +1073,14 @@ export const projectType = defineType({
                       title: 'Norsk',
                       type: 'string',
                       fieldset: 'captionGroup',
-                      components: { input: TranslateStringInput },
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                     defineField({
                       name: 'captionEn',
                       title: 'Engelsk',
                       type: 'string',
                       fieldset: 'captionGroup',
-                      components: { input: TranslateStringInput },
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                   ],
                   preview: {
@@ -1115,21 +1115,21 @@ export const projectType = defineType({
                       title: 'Norsk',
                       type: 'string',
                       fieldset: 'titleGroup',
-                      components: { input: TranslateStringInput },
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                     defineField({
                       name: 'titleEn',
                       title: 'Engelsk',
                       type: 'string',
                       fieldset: 'titleGroup',
-                      components: { input: TranslateStringInput },
+                      components: { field: BilingualField, input: TranslateStringInput },
                     }),
                     defineField({
                       name: 'text',
                       title: 'Norsk',
                       type: 'array',
                       fieldset: 'textGroup',
-                      components: { input: TranslateBlockInput },
+                      components: { field: BilingualField, input: TranslateBlockInput },
                       of: [{ type: 'block' }],
                     }),
                     defineField({
@@ -1137,7 +1137,7 @@ export const projectType = defineType({
                       title: 'Engelsk',
                       type: 'array',
                       fieldset: 'textGroup',
-                      components: { input: TranslateBlockInput },
+                      components: { field: BilingualField, input: TranslateBlockInput },
                       of: [{ type: 'block' }],
                     }),
                   ],
@@ -1196,19 +1196,203 @@ export const projectType = defineType({
             },
           },
         },
+        {
+          type: 'object',
+          name: 'newsBlock',
+          title: 'Nyhetsliste / Presse',
+          description: 'Plasser tilknyttede nyhetssaker nøyaktig der du ønsker i sidebyggeren. La feltet stå tomt for å hente alle nyheter koblet til prosjektet automatisk.',
+          fields: [
+            defineField({
+              name: 'items',
+              title: 'Utvalgte nyhetssaker (Valgfritt)',
+              description: 'La stå tomt for å vise alle nyhetssaker koblet til dette prosjektet automatisk. Velger du saker her, vises kun disse.',
+              type: 'array',
+              of: [{ type: 'reference', to: [{ type: 'news' }] }],
+            }),
+            defineField({
+              name: 'disabled',
+              title: 'Deaktiver denne blokken',
+              description: 'Huk av for å skjule nyhetslisten på prosjektsiden uten å slette den.',
+              type: 'boolean',
+              initialValue: false,
+            }),
+          ],
+          preview: {
+            select: { items: 'items', disabled: 'disabled' },
+            prepare(selection: { items?: unknown[]; disabled?: boolean }) {
+              const count = Array.isArray(selection.items) ? selection.items.length : 0;
+              const prefix = selection.disabled ? '🚫 [Deaktivert] ' : '';
+              return {
+                title: `${prefix}Nyhetsliste / Presse`,
+                subtitle: count > 0 ? `${count} valgte nyhetssaker` : 'Alle tilknyttede nyheter (automatisk)',
+              };
+            },
+          },
+        },
       ]
     }),
+
+    // =========================================================
+    // 5. TILKNYTTEDE NYHETSSAKER (Vises automatisk rett under brødteksten)
+    // =========================================================
     defineField({
       name: 'relatedNews',
       title: 'Tilknyttede nyhetssaker / Presse',
-      description: 'Valgfritt: Velg nyhetssaker som skal vises nederst på prosjektsiden. (Du kan koble herfra eller fra nyhetsmenyen i Sanity, aldri duplikater).',
+      description: 'Valgfritt: Velg nyhetssaker som vises rett under brødteksten (før eventuelle tegninger/karuseller). For egendefinert plassering, legg til «Nyhetsliste / Presse» i Sidebyggeren over.',
       type: 'array',
+      group: 'content',
       of: [{ type: 'reference', to: [{ type: 'news' }] }],
     }),
+
+    // =========================================================
+    // 6. OVERSIKT & FORSIDE (/work og /)
+    // =========================================================
+    defineField({
+      name: 'coverImage',
+      title: 'Desktop (landskap)',
+      type: 'image',
+      fieldset: 'coverImageGroup',
+      group: 'overview',
+      components: { input: CoverImagePickerInput },
+      options: {
+        hotspot: true,
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          type: 'string',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+        }),
+      ],
+    }),
+    defineField({
+      name: 'mobileCoverImage',
+      title: 'Mobil (portrett)',
+      type: 'image',
+      fieldset: 'coverImageGroup',
+      group: 'overview',
+      components: { input: CoverImagePickerInput },
+      options: {
+        hotspot: true,
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          type: 'string',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+        }),
+      ],
+    }),
+    defineField({
+      name: 'summary',
+      title: 'Norsk',
+      type: 'text',
+      rows: 4,
+      fieldset: 'summaryGroup',
+      group: 'overview',
+      components: { field: BilingualField, input: TranslateTextInput },
+    }),
+    defineField({
+      name: 'summaryEn',
+      title: 'Engelsk',
+      type: 'text',
+      rows: 4,
+      fieldset: 'summaryGroup',
+      group: 'overview',
+      components: { field: BilingualField, input: TranslateTextInput },
+    }),
+    defineField({
+      name: 'hideFromOverview',
+      title: 'Skjul fra prosjektliste',
+      type: 'boolean',
+      fieldset: 'visibilityGroup',
+      group: 'overview',
+      initialValue: false,
+    }),
+    defineField({
+      name: 'hideFromCarousel',
+      title: 'Skjul fra karusell',
+      type: 'boolean',
+      fieldset: 'visibilityGroup',
+      group: 'overview',
+      initialValue: false,
+    }),
+    defineField({
+      name: 'landingImage',
+      title: 'Forsidebilde',
+      type: 'image',
+      fieldset: 'landingMediaGroup',
+      group: 'overview',
+      options: {
+        hotspot: true,
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          type: 'string',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+        }),
+      ],
+    }),
+    defineField({
+      name: 'landingVideo',
+      title: 'Forsidevideo (MP4)',
+      type: 'file',
+      fieldset: 'landingMediaGroup',
+      group: 'overview',
+      options: {
+        accept: 'video/mp4',
+      },
+      fields: [
+        defineField({
+          name: 'alt',
+          type: 'string',
+          title: 'Alternativ tekst (SEO og tilgjengelighet)',
+        }),
+      ],
+    }),
+
+    // =========================================================
+    // 7. SEO & DELING
+    // =========================================================
     defineField({
       name: 'seo',
       title: 'SEO & Deling (Valgfritt)',
       type: 'seo',
+      group: 'seo',
+    }),
+
+    // =========================================================
+    // UTGÅTTE SKJULTE FELT (beholdes for bakoverkompatibilitet)
+    // =========================================================
+    defineField({
+      name: 'use',
+      title: 'Bruk / Formål (utgått – slått sammen med Type)',
+      type: 'array',
+      of: [{ type: 'string' }],
+      hidden: true,
+      options: {
+        layout: 'tags',
+      },
+    }),
+    defineField({
+      name: 'statusEn',
+      title: 'Status engelsk (utgått – oversettes automatisk)',
+      type: 'string',
+      hidden: true,
+    }),
+    defineField({
+      name: 'trashed',
+      title: 'I papirkurv',
+      type: 'boolean',
+      initialValue: false,
+      hidden: true,
+    }),
+    defineField({
+      name: 'trashedAt',
+      title: 'Flyttet til papirkurv',
+      type: 'datetime',
+      hidden: true,
     }),
   ],
   preview: {

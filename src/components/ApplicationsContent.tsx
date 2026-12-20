@@ -12,6 +12,7 @@ interface ApplicationsContentProps {
 export default function ApplicationsContent({ text, textEn }: ApplicationsContentProps) {
   const { locale, t } = useLanguage();
   const isEn = locale === 'en';
+  const lang = isEn ? 'en-GB' : 'nb';
   const displayText = isEn ? textEn || text : text;
 
   return (
@@ -23,7 +24,7 @@ export default function ApplicationsContent({ text, textEn }: ApplicationsConten
               {t('applications')}
             </h1>
             {displayText ? (
-              <p className="whitespace-pre-wrap">{renderTextWithEmail(displayText)}</p>
+              <p className="whitespace-pre-wrap">{renderTextWithEmail(displayText, lang)}</p>
             ) : isEn ? (
               <p>
                 We appreciate applications from talented architects and interns. Please send your

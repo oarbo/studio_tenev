@@ -1,19 +1,30 @@
-import { useCallback, useEffect, useState, useMemo } from 'react';
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StringInputProps, set, unset, useClient, useFormValue } from 'sanity';
 import { TextInput, Popover, Menu, MenuItem, Box, Text, Button } from '@sanity/ui';
-
 import { apiVersion } from '../env';
 
 // Innebygd SVG-pil for stabilitet
 const ChevronIcon = () => (
-  <svg viewBox="0 0 25 25" fill="none" width="1em" height="1em" stroke="currentColor" strokeWidth="1.2">
+  <svg
+    viewBox="0 0 25 25"
+    fill="none"
+    width="1em"
+    height="1em"
+    stroke="currentColor"
+    strokeWidth="1.2"
+  >
     <path d="M7 10L12.5 15.5L18 10" />
   </svg>
 );
 
 export default function AutocompleteStringInput(props: StringInputProps) {
-  const { value, onChange, schemaType, path, id } = props;
+  const { value, onChange, schemaType, path, id, readOnly } = props;
   const client = useClient({ apiVersion });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -29,7 +40,10 @@ export default function AutocompleteStringInput(props: StringInputProps) {
       try {
         const results = await client.fetch(query, { documentType });
         if (isMounted && Array.isArray(results)) {
-          setSuggestions(results.filter(Boolean));
+          const unique = results
+            .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+            .sort((a, b) => a.localeCompare(b, 'nb'));
+          setSuggestions(unique);
         }
       } catch (error) {
         console.error(error);
@@ -39,13 +53,31 @@ export default function AutocompleteStringInput(props: StringInputProps) {
     return () => {
       isMounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fieldName, documentType]);
+  }, [client, fieldName, documentType]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (containerRef.current?.contains(target) || menuRef.current?.contains(target))
+      ) {
+        return;
+      }
+      setIsOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+    };
+  }, [isOpen]);
 
   const handleChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const nextValue = event.currentTarget.value;
-      // Tekstfeltet håndterer lagringen stabilt
       onChange(nextValue ? set(nextValue) : unset());
       setIsOpen(true);
     },
@@ -60,44 +92,39 @@ export default function AutocompleteStringInput(props: StringInputProps) {
     [onChange]
   );
 
-  // Filtrerer forslagene i menyen dynamisk basert på det som skrives i feltet
   const filteredSuggestions = useMemo(() => {
     const currentValue = (value as string) || '';
     if (!currentValue) return suggestions;
-    return suggestions.filter((s) => 
-      s.toLowerCase().includes(currentValue.toLowerCase())
-    );
+    return suggestions.filter((s) => s.toLowerCase().includes(currentValue.toLowerCase()));
   }, [suggestions, value]);
 
   return (
-    <div 
-      onBlur={(e) => {
-        // Lukker menyen automatisk hvis brukeren klikker et annet sted på skjermen
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-          setIsOpen(false);
-        }
-      }}
-    >
+    <div ref={containerRef}>
       <Popover
         content={
-          <Menu style={{ maxWidth: '300px', maxHeight: '200px', overflowY: 'auto' }}>
+          <Menu ref={menuRef} style={{ maxHeight: '220px', overflowY: 'auto' }}>
             {filteredSuggestions.length === 0 ? (
               <Box padding={3}>
-                <Text size={1} muted>Ingen forslag funnet</Text>
+                <Text size={1} muted>
+                  Ingen forslag funnet
+                </Text>
               </Box>
             ) : (
               filteredSuggestions.map((suggestion) => (
                 <MenuItem
                   key={suggestion}
                   text={suggestion}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelect(suggestion)}
                 />
               ))
             )}
           </Menu>
         }
-        open={isOpen}
+        open={isOpen && !readOnly}
         portal
+        matchReferenceWidth
+        constrainSize
         placement="bottom-start"
         fallbackPlacements={['top-start']}
       >
@@ -105,14 +132,26 @@ export default function AutocompleteStringInput(props: StringInputProps) {
           <TextInput
             id={id || fieldName}
             value={value || ''}
+            readOnly={readOnly}
             onChange={handleChange}
             onFocus={() => setIsOpen(true)}
-            placeholder={`Skriv inn eller velg ${schemaType.title?.toLowerCase() || ''}...`}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' || e.key === 'Tab') {
+                setIsOpen(false);
+              }
+            }}
+            placeholder={
+              schemaType.placeholder ||
+              `Skriv inn eller velg ${schemaType.title?.toLowerCase() || ''}...`
+            }
             suffix={
-              <Button 
-                icon={ChevronIcon} 
-                mode="bleed" 
-                padding={2} 
+              <Button
+                type="button"
+                icon={ChevronIcon}
+                mode="bleed"
+                padding={2}
+                disabled={readOnly}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setIsOpen((prev) => !prev)}
               />
             }
