@@ -171,6 +171,16 @@ function MarqueeTitle({
   );
 }
 
+function formatDotDate(value: string | number): string {
+  const str = String(value ?? '').trim();
+  // Konverter 01/05/2026 -> 01.05.2026
+  const slashMatch = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (slashMatch) {
+    return `${slashMatch[1]}.${slashMatch[2]}.${slashMatch[3]}`;
+  }
+  return str;
+}
+
 export default function NewsList({
   items,
   initialActiveId,
@@ -328,28 +338,28 @@ export default function NewsList({
                       setHoveredId((prev) => (prev === item._id ? null : prev))
                     }
                     aria-expanded={isActive}
-                    className="w-full grid grid-cols-1 md:grid-cols-4 gap-x-fm-1 text-left items-baseline pt-1.5 pb-[calc(1*var(--fm))] md:pb-[calc(0.5*var(--fm))] cursor-pointer select-none md:select-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
+                    className="w-full grid grid-cols-[minmax(6.2rem,32%)_minmax(0,1fr)] md:grid-cols-4 gap-x-4 md:gap-x-fm-1 text-left items-start md:items-baseline pt-2 pb-[calc(1*var(--fm))] md:pt-1.5 md:pb-[calc(0.5*var(--fm))] cursor-pointer select-none md:select-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
                   >
-                    <div className="news-date-col flex justify-between md:justify-start items-baseline md:col-span-1 min-w-0 text-black text-[calc(1rem-3px)] md:text-[1rem] mb-[1px] md:mb-0">
-                      <span className="tabular-nums shrink-0">{item.date}</span>
+                    <div className="news-date-col flex items-baseline md:col-span-1 min-w-0 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height)">
+                      <span className="tabular-nums shrink-0 whitespace-nowrap">
+                        {formatDotDate(item.date)}
+                      </span>
                       {item.tag && (
-                        <>
-                          {/* Mobil: Høyrejustert på samme linje som dato */}
-                          <span className="md:hidden whitespace-nowrap text-right ml-auto">
-                            {translateTag(item.tag)}
-                          </span>
-                          {/* Desktop: Etter dato med ml-[2em], skjules automatisk hvis datokolonnen er for smal for å forhindre kollisjon */}
-                          <span className="news-desktop-tag hidden md:inline-block ml-[2em] text-[calc(1rem-3px)] whitespace-nowrap">
-                            {translateTag(item.tag)}
-                          </span>
-                        </>
+                        <span className="news-desktop-tag hidden xl:inline-block ml-[2em] text-[calc(1rem-3px)] whitespace-nowrap">
+                          {translateTag(item.tag)}
+                        </span>
                       )}
                     </div>
 
                     <div className="md:col-span-3 min-w-0 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height)">
-                      <MarqueeTitle textKey={`${item._id}-${rawTitle}`} isHovered={isRowHovered}>
+                      <span className="xl:hidden">
                         {renderTypography(rawTitle, titleLang)}
-                      </MarqueeTitle>
+                      </span>
+                      <span className="hidden xl:block">
+                        <MarqueeTitle textKey={`${item._id}-${rawTitle}`} isHovered={isRowHovered}>
+                          {renderTypography(rawTitle, titleLang)}
+                        </MarqueeTitle>
+                      </span>
                     </div>
                   </button>
 
@@ -442,6 +452,9 @@ export default function NewsList({
     <div className="w-full flex flex-col">
       {items.map((item, index) => {
         const isActive = activeId === item._id;
+        const isRowHovered = hoveredId === item._id;
+        const rawTitle = locale === 'en' && item.titleEn ? item.titleEn : item.title;
+        const titleLang = locale === 'en' ? 'en-GB' : 'nb';
 
         return (
           <div
@@ -459,32 +472,39 @@ export default function NewsList({
               <button
                 type="button"
                 onClick={() => toggleItem(item._id)}
+                onMouseEnter={() => setHoveredId(item._id)}
+                onMouseLeave={() =>
+                  setHoveredId((prev) => (prev === item._id ? null : prev))
+                }
+                onFocus={() => setHoveredId(item._id)}
+                onBlur={() =>
+                  setHoveredId((prev) => (prev === item._id ? null : prev))
+                }
                 aria-expanded={isActive}
-                className="w-full grid grid-cols-1 md:grid-cols-12 xl:grid-cols-8 gap-x-fm-1 text-left items-start pt-1.5 pb-[calc(1*var(--fm))] md:pb-[calc(0.5*var(--fm))] cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black group"
+                className="w-full grid grid-cols-[minmax(6.2rem,32%)_minmax(0,1fr)] md:grid-cols-12 xl:grid-cols-8 gap-x-4 md:gap-x-fm-1 text-left items-start pt-2 pb-[calc(1*var(--fm))] md:pt-1.5 md:pb-[calc(0.5*var(--fm))] cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black group"
               >
-                {/* Date + Tag: Kolonne 1-3 på iPad, 1-2 på stor desktop. På mobil: dato til venstre, tag helt til høyre */}
-                <div className="news-date-col flex md:flex justify-between md:justify-start items-baseline md:col-span-3 xl:col-span-2 text-black text-[calc(1rem-3px)] md:text-[1rem] group-hover:opacity-70 transition-opacity mb-[1px] md:mb-0">
-                  <span className="tabular-nums shrink-0">{item.date}</span>
+                {/* Date + Tag: Uten tag på mobil/iPad (< xl), med tag på desktop (>= xl) */}
+                <div className="news-date-col flex items-baseline md:col-span-3 xl:col-span-2 min-w-0 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height) group-hover:opacity-70 transition-opacity">
+                  <span className="tabular-nums shrink-0 whitespace-nowrap">
+                    {formatDotDate(item.date)}
+                  </span>
                   {item.tag && (
-                    <>
-                      {/* Mobil: Høyrejustert på samme linje som dato */}
-                      <span className="md:hidden whitespace-nowrap text-right ml-auto">
-                        {translateTag(item.tag)}
-                      </span>
-                      {/* Desktop: Etter dato med ml-[2em], skjules automatisk hvis datokolonnen er for smal for å forhindre kollisjon */}
-                      <span className="news-desktop-tag hidden md:inline-block ml-[2em] text-[calc(1rem-3px)] whitespace-nowrap">
-                        {translateTag(item.tag)}
-                      </span>
-                    </>
+                    <span className="news-desktop-tag hidden xl:inline-block ml-[2em] text-[calc(1rem-3px)] whitespace-nowrap">
+                      {translateTag(item.tag)}
+                    </span>
                   )}
                 </div>
 
-                {/* Title (Kolonne 4-12 på iPad, 3-8 på stor desktop) */}
-                <div className="md:col-span-9 xl:col-span-6 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height) group-hover:opacity-70 transition-opacity">
-                  {renderTypography(
-                    locale === 'en' && item.titleEn ? item.titleEn : item.title,
-                    locale === 'en' ? 'en-GB' : 'nb'
-                  )}
+                {/* Title: Flerlinjes på mobil/iPad (< xl), én linje med truncate + marquee på desktop (>= xl) */}
+                <div className="md:col-span-9 xl:col-span-6 min-w-0 text-black text-[1.125rem] md:text-[1rem] leading-(--line-height) group-hover:opacity-70 transition-opacity">
+                  <span className="xl:hidden">
+                    {renderTypography(rawTitle, titleLang)}
+                  </span>
+                  <span className="hidden xl:block">
+                    <MarqueeTitle textKey={`${item._id}-${rawTitle}`} isHovered={isRowHovered}>
+                      {renderTypography(rawTitle, titleLang)}
+                    </MarqueeTitle>
+                  </span>
                 </div>
               </button>
 

@@ -22,6 +22,7 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
   const { activeCategory, setCategory } = useWorkCategory();
   const displayProjectTitle = locale === 'en' && projectTitleEn ? projectTitleEn : projectTitle;
   const pathname = usePathname() || '/';
+  const headerRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const projectTitleOuterRef = useRef<HTMLDivElement>(null);
   const projectTitleInnerRef = useRef<HTMLDivElement>(null);
@@ -66,6 +67,43 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
       }
     };
   }, []);
+
+  // Lukk mobilmenyen automatisk når brukeren scroller et lite stykke nedover
+  // (capture: true fanger også scrolling inne i prosjektsidens mobilkolonner)
+  useEffect(() => {
+    if (!isMobileMenuOpen || typeof window === 'undefined') return;
+
+    const startPositions = new Map<EventTarget, number>();
+    const COLLAPSE_THRESHOLD_PX = 100;
+
+    const getScrollTop = (target: EventTarget | null): number => {
+      if (!target || target === document || target === window) {
+        return window.scrollY;
+      }
+      if (target instanceof HTMLElement) {
+        return target.scrollTop;
+      }
+      return 0;
+    };
+
+    const handleScroll = (e: Event) => {
+      const target = e.target || window;
+      const currentTop = getScrollTop(target);
+      if (!startPositions.has(target)) {
+        startPositions.set(target, currentTop);
+        return;
+      }
+      const startTop = startPositions.get(target)!;
+      if (Math.abs(currentTop - startTop) > COLLAPSE_THRESHOLD_PX) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+    };
+  }, [isMobileMenuOpen]);
 
   // Justerer midtstilt prosjekttittel mykt bort ved scroll ned i metadata/tekst (rAF-throttlet)
   useEffect(() => {
@@ -133,7 +171,8 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
     };
   }, [displayProjectTitle, pathname]);
 
-  // Escape-tast for å lukke mobilmenyen eller kategorimenyen
+  // Escape-tast og klikk utenfor headeren for å lukke mobilmenyen
+  // (uten et heldekkende lag som blokkerer touch-scrolling)
   useEffect(() => {
     if (!isMobileMenuOpen && !isCategoryMenuOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -142,8 +181,18 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
         setCategoryMenuOpenPath(null);
       }
     };
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (!isMobileMenuOpen) return;
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('click', handleOutsideClick);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('click', handleOutsideClick);
+    };
   }, [isMobileMenuOpen, isCategoryMenuOpen]);
 
   const navLinks = [
@@ -246,9 +295,22 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
   return (
     <>
       <header
+        ref={headerRef}
         className="fixed top-0 left-0 w-full z-[9999] bg-transparent pointer-events-none flex justify-center"
         style={{ paddingTop: '1.3em' }}
       >
+        {/* Mobil: ren hvit topplinje som fader synkront med menyen */}
+        <div
+          aria-hidden="true"
+          className="md:hidden fixed top-0 left-0 right-0 -z-10 pointer-events-none bg-white"
+          style={{
+            height: '4.25rem',
+            opacity: isMobileMenuOpen ? 1 : 0,
+            transitionProperty: 'opacity',
+            transitionDuration: '150ms',
+            transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        />
         {/* TOP RIGHT: Desktop Navigation & Mobile Menu Button */}
         <div className="absolute right-0 px-side-padding pointer-events-auto">
           {/* Desktop Nav */}
@@ -318,7 +380,7 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
               style={{
                 transitionProperty: 'opacity',
                 transitionDuration: '150ms',
-                transitionTimingFunction: 'ease-out',
+                transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
               }}
               className={`whitespace-nowrap leading-tight text-[1.33rem] font-normal text-black ${
                 isMobileMenuOpen
@@ -330,29 +392,27 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
             </Link>
 
             <nav
+              id="mobile-menu"
               aria-label={locale === 'en' ? 'Mobile navigation' : 'Mobilnavigasjon'}
               className={`absolute left-0 top-0 flex md:hidden text-[1.33rem] font-normal leading-tight text-black ${
                 isMobileMenuOpen ? 'pointer-events-auto' : 'pointer-events-none'
               }`}
             >
               <ul className="flex gap-[1em] leading-tight whitespace-nowrap">
-                {navLinks.map((link, idx) => {
+                {navLinks.map((link) => {
                   const isActive =
                     pathname === link.href ||
                     pathname.startsWith(`${link.href}/`) ||
                     (link.key === 'work' &&
                       (pathname.startsWith('/projects/') || pathname.startsWith('/en/projects/')));
 
-                  const delayMs = isMobileMenuOpen ? 25 + idx * 25 : 0;
-
                   return (
                     <li
                       key={link.key}
                       style={{
                         transitionProperty: 'opacity',
-                        transitionDuration: isMobileMenuOpen ? '120ms' : '80ms',
-                        transitionTimingFunction: 'ease-out',
-                        transitionDelay: `${delayMs}ms`,
+                        transitionDuration: '150ms',
+                        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                       className={isMobileMenuOpen ? 'opacity-100' : 'opacity-0'}
                     >
@@ -471,16 +531,6 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
           </div>
         ) : null}
       </header>
-
-      {/* Gjennomsiktig klikkområde som lukker mobilmenyen */}
-      {isMobileMenuOpen && (
-        <div
-          id="mobile-menu"
-          aria-hidden="true"
-          onClick={() => setIsMobileMenuOpen(false)}
-          className="fixed inset-0 z-[9998] bg-transparent md:hidden"
-        />
-      )}
     </>
   );
 }

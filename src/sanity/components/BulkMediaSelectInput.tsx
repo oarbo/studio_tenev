@@ -1,12 +1,8 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  ArrayInputFunctionsProps,
-  ArrayOfObjectsFunctions,
   ArrayOfObjectsInputProps,
-  ArraySchemaType,
-  ObjectItem,
   set,
   useClient,
 } from 'sanity';
@@ -20,11 +16,12 @@ import {
   Spinner,
   Box,
 } from '@sanity/ui';
-import { AddIcon } from '@sanity/icons/Add';
 import { createImageUrlBuilder } from '@sanity/image-url';
 import { projectId, dataset, apiVersion } from '../env';
 
 const builder = createImageUrlBuilder({ projectId, dataset });
+
+const ACCEPTED_TYPES = 'image/*,.svg,video/mp4,video/*';
 
 interface SanityAssetItem {
   _id: string;
@@ -41,23 +38,205 @@ interface SanityAssetItem {
   };
 }
 
+function generateKey(): string {
+  return Math.random().toString(36).substring(2, 12);
+}
+
+function isVideoAsset(assetType?: string, mimeType?: string, filename?: string): boolean {
+  return (
+    assetType === 'sanity.fileAsset' ||
+    (typeof mimeType === 'string' && mimeType.startsWith('video/')) ||
+    Boolean(filename?.match(/\.(mp4|webm|mov)$/i))
+  );
+}
+
+function isSupportedUploadFile(file: File): boolean {
+  const mime = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  if (mime.startsWith('image/') || mime.startsWith('video/')) {
+    return true;
+  }
+  return Boolean(
+    name.match(/\.(jpe?g|png|webp|avif|gif|svg|mp4|webm|mov)$/i)
+  );
+}
+
+const ImageBarIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="8.5" cy="9.5" r="1.5" />
+    <path d="M21 16l-5-5L5 20" />
+  </svg>
+);
+
+const UploadIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 16V4" />
+    <polyline points="7 9 12 4 17 9" />
+    <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+  </svg>
+);
+
+const SearchIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <line x1="20" y1="20" x2="16.2" y2="16.2" />
+  </svg>
+);
+
+function buildCarouselItemFromAsset(asset: {
+  _id: string;
+  _type?: string;
+  mimeType?: string;
+  originalFilename?: string;
+}) {
+  if (isVideoAsset(asset._type, asset.mimeType, asset.originalFilename)) {
+    return {
+      _type: 'carouselVideo',
+      _key: generateKey(),
+      video: {
+        _type: 'file',
+        asset: {
+          _type: 'reference',
+          _ref: asset._id,
+        },
+      },
+      alt: '',
+    };
+  }
+
+  return {
+    _type: 'image',
+    _key: generateKey(),
+    asset: {
+      _type: 'reference',
+      _ref: asset._id,
+    },
+    alt: '',
+  };
+}
+
 /**
- * Komponent som bevarer Sanity sin 100% originale listevisning (med linjer for hvert bilde,
- * dra-håndtak for å endre rekkefølge og popup på klikk).
- *
- * Nederst plasseres to like knapper side om side:
- * - Venstre kolonne: Sanity sin standard «+ Add item…»
- * - Høyre kolonne: «+ Add multiple…» for å markere flere bilder fra arkivet
+ * Rasjonalisert medieopplaster for Toppkarusell og Sidebygger-karusell:
+ * - Beholder Sanity sin originale listevisning (sortering, redigering, sletting)
+ * - Erstatter «+ Add item» / «+ Add multiple» med én samlet dra-/lim-inn-linje
+ *   som støtter flere samtidige filer (bilde, SVG, PDF, MP4) + «Upload» og «Select» fra arkivet
  */
 export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
   const { value = [], onChange, readOnly } = props;
   const client = useClient({ apiVersion });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [libraryAssets, setLibraryAssets] = useState<SanityAssetItem[]>([]);
   const [isLoadingLibrary, setIsLoadingLibrary] = useState(false);
   const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
+
+  const uploadFiles = useCallback(
+    async (fileList: File[]) => {
+      if (readOnly) return;
+      const validFiles = fileList.filter(isSupportedUploadFile);
+      if (validFiles.length === 0) {
+        setUploadError('Støttede formater: bilde, SVG og MP4.');
+        return;
+      }
+
+      setUploadError(null);
+      setUploadProgress({ done: 0, total: validFiles.length });
+
+      const newItems: ReturnType<typeof buildCarouselItemFromAsset>[] = [];
+      let failed = 0;
+
+      for (let i = 0; i < validFiles.length; i++) {
+        const file = validFiles[i];
+        const mime = (file.type || '').toLowerCase();
+        const isFileAsset =
+          mime.startsWith('video/') ||
+          Boolean(file.name?.toLowerCase().match(/\.(mp4|webm|mov)$/i));
+
+        try {
+          const uploaded = await client.assets.upload(
+            isFileAsset ? 'file' : 'image',
+            file,
+            { filename: file.name }
+          );
+          newItems.push(
+            buildCarouselItemFromAsset({
+              _id: uploaded._id,
+              _type: uploaded._type,
+              mimeType: uploaded.mimeType || file.type,
+              originalFilename: uploaded.originalFilename || file.name,
+            })
+          );
+        } catch (err) {
+          failed += 1;
+          console.error(`Kunne ikke laste opp ${file.name}:`, err);
+        }
+        setUploadProgress({ done: i + 1, total: validFiles.length });
+      }
+
+      if (newItems.length > 0) {
+        const next = [...(valueRef.current || []), ...newItems];
+        onChange(set(next));
+      }
+
+      if (failed > 0) {
+        setUploadError(`Kunne ikke laste opp ${failed} av ${validFiles.length} fil(er).`);
+      }
+      setUploadProgress(null);
+    },
+    [client, onChange, readOnly]
+  );
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    if (files.length > 0) {
+      void uploadFiles(files);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDragOver) setIsDragOver(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+    const files = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    if (files.length > 0) {
+      void uploadFiles(files);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (readOnly) return;
+    const files = e.clipboardData?.files ? Array.from(e.clipboardData.files) : [];
+    if (files.length > 0) {
+      e.preventDefault();
+      void uploadFiles(files);
+    }
+  };
 
   const openLibraryPicker = useCallback(async () => {
     setIsPickerOpen(true);
@@ -92,11 +271,8 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
   const toggleAssetSelection = (assetId: string) => {
     setSelectedAssetIds((prev) => {
       const next = new Set(prev);
-      if (next.has(assetId)) {
-        next.delete(assetId);
-      } else {
-        next.add(assetId);
-      }
+      if (next.has(assetId)) next.delete(assetId);
+      else next.add(assetId);
       return next;
     });
   };
@@ -108,37 +284,14 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
     }
 
     const selectedItems = libraryAssets.filter((a) => selectedAssetIds.has(a._id));
-    const newItems = selectedItems.map((asset) => {
-      const isVideo =
-        asset._type === 'sanity.fileAsset' ||
-        (typeof asset.mimeType === 'string' && asset.mimeType.startsWith('video/')) ||
-        Boolean(asset.originalFilename?.match(/\.(mp4|webm|mov)$/i));
-
-      if (isVideo) {
-        return {
-          _type: 'carouselVideo',
-          _key: Math.random().toString(36).substring(2, 12),
-          video: {
-            _type: 'file',
-            asset: {
-              _type: 'reference',
-              _ref: asset._id,
-            },
-          },
-          alt: '',
-        };
-      }
-
-      return {
-        _type: 'image',
-        _key: Math.random().toString(36).substring(2, 12),
-        asset: {
-          _type: 'reference',
-          _ref: asset._id,
-        },
-        alt: '',
-      };
-    });
+    const newItems = selectedItems.map((asset) =>
+      buildCarouselItemFromAsset({
+        _id: asset._id,
+        _type: asset._type,
+        mimeType: asset.mimeType,
+        originalFilename: asset.originalFilename,
+      })
+    );
 
     const next = [...(value || []), ...newItems];
     onChange(set(next));
@@ -151,45 +304,115 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
     return (a.originalFilename || '').toLowerCase().includes(term);
   });
 
-  // Egendefinert bunnseksjon som setter + Add item... til venstre og + Add multiple... til høyre
+  const isUploading = uploadProgress !== null;
+
+  // Samlet dra-og-slipp-linje som erstatter «+ Add item» og «+ Add multiple»
   const CustomArrayFunctions = useCallback(
-    (arrayFunctionsProps: ArrayInputFunctionsProps<ObjectItem, ArraySchemaType>) => {
-      return (
-        <ArrayOfObjectsFunctions {...arrayFunctionsProps}>
-          <Button
-            type="button"
-            icon={AddIcon}
-            mode="ghost"
-            text="Add multiple…"
-            onClick={openLibraryPicker}
-            disabled={readOnly}
-            title="Marker flere eksisterende bilder samtidig og legg dem til i karusellen"
-          />
-        </ArrayOfObjectsFunctions>
-      );
-    },
-    [openLibraryPicker, readOnly]
+    () => (
+      <div style={{ width: '100%' }}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED_TYPES}
+          onChange={handleFileInputChange}
+          style={{ display: 'none' }}
+          disabled={readOnly || isUploading}
+        />
+
+        <div
+          tabIndex={readOnly ? -1 : 0}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onPaste={handlePaste}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '10px 14px',
+            borderRadius: 3,
+            border: isDragOver
+              ? '1px dashed #2563eb'
+              : '1px solid var(--card-border-color, #d4d8df)',
+            backgroundColor: isDragOver
+              ? 'rgba(37, 99, 235, 0.05)'
+              : 'var(--card-bg-color, #ffffff)',
+            boxSizing: 'border-box',
+            transition: 'border-color 120ms ease, background-color 120ms ease',
+            outline: 'none',
+          }}
+        >
+          <Flex align="center" gap={3} style={{ minWidth: 0, color: 'var(--card-muted-fg-color, #5c6370)' }}>
+            {isUploading ? <Spinner muted size={1} /> : <ImageBarIcon />}
+            <Text size={1} muted textOverflow="ellipsis">
+              {isUploading
+                ? `Laster opp ${uploadProgress.done} av ${uploadProgress.total}…`
+                : isDragOver
+                ? 'Slipp filene her for å legge dem til'
+                : 'Dra eller lim inn bilde, SVG eller MP4 her'}
+            </Text>
+          </Flex>
+
+          <Flex align="center" gap={1} style={{ flexShrink: 0 }}>
+            <Button
+              type="button"
+              mode="bleed"
+              padding={2}
+              fontSize={1}
+              icon={UploadIcon}
+              text="Upload"
+              disabled={readOnly || isUploading}
+              onClick={() => fileInputRef.current?.click()}
+              title="Last opp én eller flere filer fra maskinen"
+            />
+            <Button
+              type="button"
+              mode="bleed"
+              padding={2}
+              fontSize={1}
+              icon={SearchIcon}
+              text="Select"
+              disabled={readOnly || isUploading}
+              onClick={openLibraryPicker}
+              title="Velg én eller flere filer fra mediearkivet"
+            />
+          </Flex>
+        </div>
+
+        {uploadError && (
+          <Box paddingTop={2}>
+            <Text size={0} style={{ color: 'var(--card-badge-critical-dot-color, #e5484d)' }}>
+              {uploadError}
+            </Text>
+          </Box>
+        )}
+      </div>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isDragOver, isUploading, openLibraryPicker, readOnly, uploadError, uploadProgress]
   );
 
   return (
     <>
-      {/* 100% original Sanity listevisning med CustomArrayFunctions nederst */}
       {props.renderDefault({
         ...props,
         arrayFunctions: CustomArrayFunctions as ArrayOfObjectsInputProps['arrayFunctions'],
       })}
 
-      {/* DIALOG: Velg flere bilder fra Sanity Mediebibliotek */}
+      {/* DIALOG: Velg én eller flere filer fra Sanity Mediebibliotek */}
       {isPickerOpen && (
         <Dialog
-          header="Velg flere bilder fra mediebiblioteket"
+          header="Velg filer fra mediebiblioteket"
           id="bulk-media-picker"
           onClose={() => setIsPickerOpen(false)}
           width={4}
           footer={
             <Flex justify="space-between" align="center" padding={3}>
               <Text size={1} weight="medium">
-                {selectedAssetIds.size} bilde{selectedAssetIds.size !== 1 ? 'r' : ''} markert
+                {selectedAssetIds.size} fil{selectedAssetIds.size !== 1 ? 'er' : ''} markert
               </Text>
               <Flex gap={2}>
                 {selectedAssetIds.size > 0 && (
@@ -219,7 +442,6 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
         >
           <Box padding={4}>
             <Stack space={3}>
-              {/* Søkefelt */}
               <TextInput
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.currentTarget.value)}
@@ -233,7 +455,7 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
               ) : filteredLibraryAssets.length === 0 ? (
                 <Box padding={4} style={{ textAlign: 'center' }}>
                   <Text size={1} muted>
-                    Ingen bilder funnet i arkivet.
+                    Ingen filer funnet i arkivet.
                   </Text>
                 </Box>
               ) : (
@@ -250,10 +472,7 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                 >
                   {filteredLibraryAssets.map((asset) => {
                     const isSelected = selectedAssetIds.has(asset._id);
-                    const isVideo =
-                      asset._type === 'sanity.fileAsset' ||
-                      (typeof asset.mimeType === 'string' && asset.mimeType.startsWith('video/')) ||
-                      Boolean(asset.originalFilename?.match(/\.(mp4|webm|mov)$/i));
+                    const isVideo = isVideoAsset(asset._type, asset.mimeType, asset.originalFilename);
 
                     let thumb: string | null = null;
                     if (!isVideo) {
@@ -265,7 +484,11 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                     }
 
                     const dims = asset.metadata?.dimensions;
-                    const dimLabel = dims ? `${dims.width} × ${dims.height}` : isVideo ? 'Video (MP4)' : null;
+                    const dimLabel = dims
+                      ? `${dims.width} × ${dims.height}`
+                      : isVideo
+                      ? 'Video (MP4)'
+                      : null;
 
                     return (
                       <div
@@ -286,7 +509,6 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                           boxSizing: 'border-box',
                         }}
                       >
-                        {/* Bildet eller videoen vises med objectFit: 'contain' */}
                         <div
                           style={{
                             height: '165px',
@@ -329,7 +551,6 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                             />
                           )}
 
-                          {/* Avkryssings-sirkel */}
                           <div
                             style={{
                               position: 'absolute',
@@ -356,7 +577,6 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                           </div>
                         </div>
 
-                        {/* Filnavn og dimensjoner */}
                         <div
                           style={{
                             height: '55px',
@@ -380,7 +600,7 @@ export default function BulkMediaSelectInput(props: ArrayOfObjectsInputProps) {
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {asset.originalFilename || 'Bilde'}
+                            {asset.originalFilename || 'Fil'}
                           </div>
                           {dimLabel && (
                             <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>

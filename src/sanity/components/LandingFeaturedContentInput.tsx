@@ -16,12 +16,39 @@ export default function LandingFeaturedContentInput(props: ArrayOfObjectsInputPr
   const [importedNotice, setImportedNotice] = useState(false);
 
   useEffect(() => {
-    if (hasCheckedRef.current || readOnly) return;
+    if (readOnly) return;
+
+    // Normaliser gamle enkle reference-elementer til unified customFeaturedItem-objekter
     if (Array.isArray(value) && value.length > 0) {
+      const needsMigration = value.some(
+        (entry) =>
+          entry &&
+          typeof entry === 'object' &&
+          (entry as { _type?: string; _ref?: string })._type === 'reference' &&
+          typeof (entry as { _ref?: string })._ref === 'string'
+      );
+      if (needsMigration) {
+        const normalized = value.map((entry) => {
+          const obj = entry as { _type?: string; _ref?: string; _key?: string };
+          if (obj && obj._type === 'reference' && typeof obj._ref === 'string') {
+            return {
+              _type: 'customFeaturedItem',
+              _key: obj._key || Math.random().toString(36).substring(2, 12),
+              item: {
+                _type: 'reference',
+                _ref: obj._ref,
+              },
+            };
+          }
+          return entry;
+        });
+        onChange(set(normalized));
+      }
       hasCheckedRef.current = true;
       return;
     }
 
+    if (hasCheckedRef.current) return;
     hasCheckedRef.current = true;
     let cancelled = false;
 
@@ -30,7 +57,21 @@ export default function LandingFeaturedContentInput(props: ArrayOfObjectsInputPr
       .then((legacyItems) => {
         if (cancelled) return;
         if (Array.isArray(legacyItems) && legacyItems.length > 0) {
-          onChange(set(legacyItems));
+          const normalized = legacyItems.map((entry) => {
+            const obj = entry as { _type?: string; _ref?: string; _key?: string };
+            if (obj && obj._type === 'reference' && typeof obj._ref === 'string') {
+              return {
+                _type: 'customFeaturedItem',
+                _key: obj._key || Math.random().toString(36).substring(2, 12),
+                item: {
+                  _type: 'reference',
+                  _ref: obj._ref,
+                },
+              };
+            }
+            return entry;
+          });
+          onChange(set(normalized));
           setImportedNotice(true);
         }
       })

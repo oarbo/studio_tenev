@@ -131,6 +131,53 @@ function ProjectCarouselInner({
       isFirstCarouselRender.current = false;
       emblaApi.reInit({ startIndex });
       prevCardPositions.current = captureCardPositions();
+
+      // Samme sideveis «shuffle»-inngang når man returnerer fra en prosjektside på desktop
+      if (
+        typeof window !== 'undefined' &&
+        window.innerWidth >= 1280 &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
+        window.sessionStorage.getItem('st_returning_from_project') === '1'
+      ) {
+        window.sessionStorage.removeItem('st_returning_from_project');
+        const screenCenter = window.innerWidth / 2;
+        const enterEls: HTMLDivElement[] = [];
+
+        cardRefs.current.forEach((el, key) => {
+          const rect = el.getBoundingClientRect();
+          const cardCenter = rect.left + rect.width / 2;
+          // Hold det midtstilte prosjektbildet i ro slik at overgangen føles stødig
+          if (Math.abs(cardCenter - screenCenter) < rect.width * 0.45 && key.endsWith(`-${startIndex}`)) {
+            return;
+          }
+          const isRight = cardCenter >= screenCenter;
+          el.style.transform = `translateX(${isRight ? 120 : -120}px)`;
+          el.style.transition = 'none';
+          enterEls.push(el);
+        });
+
+        if (enterEls.length > 0) {
+          const enterAnimId = requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              enterEls.forEach((el) => {
+                el.style.transition = 'transform 320ms cubic-bezier(0.2, 0, 0, 1)';
+                el.style.transform = 'translateX(0)';
+              });
+            });
+          });
+          const enterCleanup = setTimeout(() => {
+            enterEls.forEach((el) => {
+              el.style.transform = '';
+              el.style.transition = '';
+            });
+            prevCardPositions.current = captureCardPositions();
+          }, 360);
+          return () => {
+            cancelAnimationFrame(enterAnimId);
+            clearTimeout(enterCleanup);
+          };
+        }
+      }
       return;
     }
 

@@ -65,11 +65,7 @@ export default async function NewsPage({
   const expandingItems: ExpandingListItem[] = news.map((n: NewsData) => {
     const dateObj = new Date(n.date);
     const formattedDate = !isNaN(dateObj.getTime())
-      ? dateObj.toLocaleDateString(isEn ? 'en-GB' : 'no-NO', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        })
+      ? `${String(dateObj.getDate()).padStart(2, '0')}.${String(dateObj.getMonth() + 1).padStart(2, '0')}.${dateObj.getFullYear()}`
       : n.date;
 
     return {

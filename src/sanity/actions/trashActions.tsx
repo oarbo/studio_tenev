@@ -88,16 +88,17 @@ const MoveToTrashAction: DocumentActionComponent = (props: DocumentActionProps) 
   };
 
   return {
-    label: working ? 'Flytter...' : 'Flytt til papirkurv',
+    label: working ? 'Flytter...' : 'Slett (flytt til papirkurv)',
     icon: TrashIcon,
     tone: 'critical',
+    shortcut: 'Ctrl+Alt+D',
     disabled: working,
     onHandle: () => setDialogOpen(true),
     dialog: dialogOpen
       ? {
           type: 'confirm',
           tone: 'critical',
-          message: `Flytte «${title}» til Papirkurven? Dokumentet fjernes fra nettsiden, men kan gjenopprettes fra Papirkurven når som helst.`,
+          message: `Flytte «${title}» til Papirkurven? Dokumentet fjernes fra nettsiden, men kan gjenopprettes eller slettes permanent fra Papirkurven.`,
           confirmButtonText: working ? 'Flytter...' : 'Flytt til papirkurv',
           cancelButtonText: 'Avbryt',
           onCancel: () => {
@@ -109,6 +110,7 @@ const MoveToTrashAction: DocumentActionComponent = (props: DocumentActionProps) 
       : undefined,
   };
 };
+MoveToTrashAction.action = 'delete';
 
 /**
  * Gjenoppretter et dokument fra Papirkurven tilbake til Work eller News.
@@ -188,9 +190,16 @@ export function resolveTrashDocumentActions(
     return action;
   });
 
-  // Legger Gjenopprett først (vises kun når dokumentet er i Papirkurven)
-  // og Flytt til papirkurv i handlingsmenyen (vises kun når det ikke er i Papirkurven)
-  return [RestoreFromTrashAction, ...mapped, MoveToTrashAction];
+  // Plasser «Slett (flytt til papirkurv)» direkte på den konvensjonelle Delete-plassen,
+  // og «Slett permanent» / «Gjenopprett fra papirkurv» når dokumentet ligger i Papirkurven.
+  const deleteIdx = mapped.findIndex((action) => action.action === 'delete');
+  if (deleteIdx >= 0) {
+    mapped.splice(deleteIdx, 0, MoveToTrashAction);
+  } else {
+    mapped.push(MoveToTrashAction);
+  }
+
+  return [RestoreFromTrashAction, ...mapped];
 }
 
 export const TrashedBadge: DocumentBadgeComponent = (props: DocumentBadgeProps) => {

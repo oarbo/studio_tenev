@@ -64,6 +64,15 @@ interface GalleryItem {
   aspectRatio?: number;
   lqip?: string;
   hotspot?: SanityHotspot;
+  hideOnDesktop?: boolean;
+  hideOnMobile?: boolean;
+  mobileImage?: {
+    url?: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  };
   filename?: string;
   size?: string;
 }
@@ -117,6 +126,15 @@ export interface CarouselMediaItem {
   aspectRatio?: number;
   lqip?: string;
   hotspot?: SanityHotspot;
+  hideOnDesktop?: boolean;
+  hideOnMobile?: boolean;
+  mobileImage?: {
+    url?: string;
+    alt?: string;
+    aspectRatio?: number;
+    lqip?: string;
+    hotspot?: SanityHotspot;
+  };
   filename?: string;
   size?: string;
 }
@@ -345,6 +363,7 @@ export default async function ProjectDetailPage({
 
   if (project.carouselMedia && project.carouselMedia.length > 0) {
     for (const item of project.carouselMedia) {
+      if (item.hideOnDesktop) continue;
       if (item.videoUrl) {
         addTopSlide({
           _key: item._key || item.videoUrl,
@@ -433,11 +452,7 @@ export default async function ProjectDetailPage({
     return unique.map((n) => {
       const dateObj = new Date(n.date);
       const formattedDate = !isNaN(dateObj.getTime())
-        ? dateObj.toLocaleDateString(isEn ? 'en-GB' : 'no-NO', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          })
+        ? `${String(dateObj.getDate()).padStart(2, '0')}.${String(dateObj.getMonth() + 1).padStart(2, '0')}.${dateObj.getFullYear()}`
         : n.date;
 
       return {
@@ -869,25 +884,17 @@ export default async function ProjectDetailPage({
   const renderMobileSlide = (
     slide: ProjectMediaSlide,
     idx: number,
-    total: number,
+    _total: number,
     isPriority = false,
-    mode: 'hero' | 'carousel' | 'col3' = 'carousel'
+    _mode: 'hero' | 'carousel' | 'col3' = 'carousel'
   ) => {
     const ar = slide.aspectRatio || 1.4;
     const altText = slide.alt || displayTitle;
-    const hasCaption = Boolean(slide.caption || slide.captionEn);
-    const showPagination =
-      mode === 'hero'
-        ? false
-        : mode === 'col3'
-        ? !hasCaption && total > 1
-        : total > 1;
-    const showCaption = mode === 'hero' ? false : hasCaption;
 
     return (
       <figure
         key={slide._key || slide.videoUrl || slide.url || idx}
-        className={`w-full px-side-padding m-0 flex flex-col ${mode === 'hero' ? 'mb-10' : ''}`}
+        className="w-full px-side-padding m-0 flex flex-col"
       >
         <div
           className="relative w-full bg-white"
@@ -917,24 +924,6 @@ export default async function ProjectDetailPage({
             />
           ) : null}
         </div>
-        {(showPagination || showCaption) && (
-          <div className="w-full pt-3 pb-1 flex flex-col items-center gap-1 text-center">
-            {showPagination && (
-              <span className="text-[calc(0.8125rem+1px)] sm:text-[calc(0.875rem+1px)] font-normal leading-(--line-height) tabular-nums text-black">
-                {idx + 1}/{total}
-              </span>
-            )}
-            {showCaption && (
-              <div className="w-full text-center">
-                <ProjectLocalizedCaption
-                  caption={slide.caption}
-                  captionEn={slide.captionEn}
-                  className="text-[calc(0.8125rem+1px)] sm:text-[calc(0.875rem+1px)] font-normal text-center leading-(--line-height)"
-                />
-              </div>
-            )}
-          </div>
-        )}
       </figure>
     );
   };
@@ -1007,18 +996,20 @@ export default async function ProjectDetailPage({
     } else if (b._type === 'carouselBlock' && b.items && b.items.length > 0) {
       const blockTitle = isEn && b.titleEn ? b.titleEn : b.title;
       for (const item of b.items) {
+        if (item.hideOnMobile) continue;
+        const override = item.mobileImage?.url ? item.mobileImage : undefined;
         mobileCol3Slides.push({
-          _key: item._key || item.url || item.videoUrl,
-          url: item.url,
-          videoUrl: item.videoUrl,
-          posterUrl: item.posterUrl,
-          type: item.type,
-          alt: item.alt || blockTitle || displayTitle,
+          _key: item._key || override?.url || item.url || item.videoUrl,
+          url: override?.url || item.url,
+          videoUrl: override?.url ? undefined : item.videoUrl,
+          posterUrl: override?.url ? undefined : item.posterUrl,
+          type: override?.url ? 'image' : item.type,
+          alt: override?.alt || item.alt || blockTitle || displayTitle,
           caption: item.caption,
           captionEn: item.captionEn,
-          aspectRatio: item.aspectRatio || 1.4,
-          lqip: item.lqip,
-          hotspot: item.hotspot,
+          aspectRatio: override?.aspectRatio || item.aspectRatio || 1.4,
+          lqip: override?.lqip || item.lqip,
+          hotspot: override?.hotspot || item.hotspot,
           size: item.size,
         });
       }
@@ -1095,22 +1086,64 @@ export default async function ProjectDetailPage({
       hotspot: project.coverImageHotspot,
     });
   }
-  for (const slide of photoSlides) {
-    addMobilePhotoSlide(slide);
+  if (project.carouselMedia && project.carouselMedia.length > 0) {
+    for (const item of project.carouselMedia) {
+      if (item.hideOnMobile) continue;
+      const override = item.mobileImage?.url ? item.mobileImage : undefined;
+      if (override?.url) {
+        addMobilePhotoSlide({
+          _key: item._key || override.url,
+          url: override.url,
+          type: 'image',
+          alt: override.alt || item.alt || displayTitle,
+          caption: item.caption,
+          captionEn: item.captionEn,
+          aspectRatio: override.aspectRatio || item.aspectRatio || 0.75,
+          lqip: override.lqip,
+          hotspot: override.hotspot,
+        });
+      } else if (item.videoUrl) {
+        addMobilePhotoSlide({
+          _key: item._key || item.videoUrl,
+          videoUrl: item.videoUrl,
+          posterUrl: item.posterUrl,
+          type: 'video',
+          alt: item.alt || displayTitle,
+          aspectRatio: item.aspectRatio,
+          lqip: item.lqip,
+        });
+      } else if (item.url) {
+        addMobilePhotoSlide({
+          _key: item._key || item.url,
+          url: item.url,
+          type: 'image',
+          alt: item.alt || displayTitle,
+          caption: item.caption,
+          captionEn: item.captionEn,
+          aspectRatio: item.aspectRatio || 1.4,
+          lqip: item.lqip,
+          hotspot: item.hotspot,
+        });
+      }
+    }
+  } else {
+    for (const slide of photoSlides) {
+      addMobilePhotoSlide(slide);
+    }
   }
 
   // Kolonne 1: Hero-bilde (uten paginering), metadata, resten av karusellen (ingen flere bilder)
   const mobileCol1 = (
-    <div className="w-full flex flex-col">
+    <div className="w-full flex flex-col gap-mobile-module-gap">
       {mobilePhotoSlides.length > 0 &&
         renderMobileSlide(mobilePhotoSlides[0], 0, mobilePhotoSlides.length, true, 'hero')}
 
-      <div className="w-full mb-14">
+      <div className="w-full">
         <ProjectDetailHeaderRow project={project} />
       </div>
 
       {mobilePhotoSlides.length > 1 && (
-        <div className="w-full flex flex-col gap-12">
+        <div className="w-full flex flex-col gap-mobile-module-gap">
           {mobilePhotoSlides
             .slice(1)
             .map((slide, idx) =>
@@ -1123,7 +1156,7 @@ export default async function ProjectDetailPage({
 
   // Kolonne 2: All tekst + relaterte nyheter (ingen relaterte prosjekter)
   const mobileCol2 = (
-    <div className="w-full px-side-padding flex flex-col gap-14">
+    <div className="w-full px-side-padding flex flex-col gap-mobile-module-gap">
       {mobileTextBlocks.length > 0 ? (
         mobileTextBlocks.map((block) => (
           <div key={block._key} className="w-full text-[1rem] text-black">
@@ -1159,7 +1192,7 @@ export default async function ProjectDetailPage({
   // Kolonne 3 (kun hvis prosjektet har øvrige bilder/tegninger fra sidebyggeren)
   const mobileCol3 =
     mobileCol3Slides.length > 0 ? (
-      <div className="w-full flex flex-col gap-12">
+      <div className="w-full flex flex-col gap-mobile-module-gap">
         {mobileCol3Slides.map((slide, idx) =>
           renderMobileSlide(slide, idx, mobileCol3Slides.length, false, 'col3')
         )}
@@ -1230,7 +1263,9 @@ export default async function ProjectDetailPage({
               if (sec.type === 'carousel') {
                 const block = sec.block;
                 const blockTitle = isEn && block.titleEn ? block.titleEn : block.title;
-                const blockSlides: ProjectMediaSlide[] = (block.items || []).map((item) => ({
+                const blockSlides: ProjectMediaSlide[] = (block.items || [])
+                  .filter((item) => !item.hideOnDesktop)
+                  .map((item) => ({
                   _key: item._key || item.url || item.videoUrl,
                   url: item.url,
                   videoUrl: item.videoUrl,

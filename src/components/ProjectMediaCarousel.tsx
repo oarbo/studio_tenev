@@ -330,6 +330,67 @@ function ProjectMediaCarouselInner({
     }
   }, [videoAspects, emblaApi]);
 
+  // Samme rolige sideveis «shuffle»-inngang som ved kategoribytte på /work (kun desktop toppkarusell)
+  const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const hasEnteredRef = useRef(false);
+
+  useEffect(() => {
+    if (!emblaApi || isInline || singleSlide || hasEnteredRef.current) return;
+    if (typeof window === 'undefined' || window.innerWidth < 1280) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      hasEnteredRef.current = true;
+    try {
+      window.sessionStorage.setItem('st_returning_from_project', '1');
+    } catch {
+      // ignorer lagringsfeil
+    }
+      return;
+    }
+
+    hasEnteredRef.current = true;
+    try {
+      window.sessionStorage.setItem('st_returning_from_project', '1');
+    } catch {
+      // ignorer lagringsfeil
+    }
+
+    const screenCenter = window.innerWidth / 2;
+    const toAnimate: HTMLDivElement[] = [];
+
+    cardRefs.current.forEach((el, index) => {
+      if (index === startIndex) return;
+      const rect = el.getBoundingClientRect();
+      const cardCenter = rect.left + rect.width / 2;
+      const isRight = cardCenter >= screenCenter;
+      el.style.transform = `translateX(${isRight ? 120 : -120}px)`;
+      el.style.transition = 'none';
+      toAnimate.push(el);
+    });
+
+    if (toAnimate.length === 0) return;
+
+    const animId = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        toAnimate.forEach((el) => {
+          el.style.transition = 'transform 320ms cubic-bezier(0.2, 0, 0, 1)';
+          el.style.transform = 'translateX(0)';
+        });
+      });
+    });
+
+    const cleanupTimer = setTimeout(() => {
+      toAnimate.forEach((el) => {
+        el.style.transform = '';
+        el.style.transition = '';
+      });
+    }, 360);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      clearTimeout(cleanupTimer);
+    };
+  }, [emblaApi, isInline, singleSlide, startIndex]);
+
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
@@ -727,6 +788,10 @@ function ProjectMediaCarouselInner({
                 } as React.CSSProperties}
               >
                 <div
+                  ref={(el) => {
+                    if (el) cardRefs.current.set(index, el);
+                    else cardRefs.current.delete(index);
+                  }}
                   onClick={(e) => {
                     if (typeof window !== 'undefined' && window.innerWidth < 1280) {
                       if (!didDragStateRef.current) {

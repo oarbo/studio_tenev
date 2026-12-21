@@ -22,7 +22,7 @@ export default function Layout({
       <Header projectTitle={projectTitle} projectTitleEn={projectTitleEn} />
       <main
         className={`${
-          noPadding ? '' : 'pt-[4.25rem] md:pt-24 pb-[calc(7*var(--fm))] md:pb-42'
+          noPadding ? '' : 'pt-[4.25rem] md:pt-24 pb-mobile-module-gap md:pb-42'
         } w-full min-w-0 grow`}
       >
         {children}

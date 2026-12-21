@@ -43,6 +43,12 @@ export interface GridItemRef {
   contractor?: string;
   size?: { value: number; unit: string };
   coverImage?: string;
+  disableLink?: boolean;
+  linkTarget?: {
+    _id: string;
+    _type: 'project' | 'news';
+    slug?: string;
+  } | null;
 }
 
 export default function HomeGrid({ items }: { items: GridItemRef[] }) {
@@ -77,22 +83,33 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
   };
 
   return (
-    <ol className="grid grid-cols-1 md:grid-cols-12 md:gap-x-fm-1 gap-y-16 md:gap-y-32 w-full px-side-padding pt-0 md:pt-12">
+    <ol className="grid grid-cols-1 md:grid-cols-12 md:gap-x-fm-1 gap-y-mobile-module-gap md:gap-y-32 w-full px-side-padding pt-0 md:pt-12">
       {items.map((item, index) => {
         if (!item) return null;
 
         let href = '';
         let isExternal = false;
+        const isClickable = !item.disableLink;
 
-        if (item._type === 'project') {
-          href = item.slug
-            ? localePath(`/work/${item.slug}`)
-            : localePath(`/work#project-${item._id}`);
-        } else if (item.link) {
-          href = item.link.startsWith('http') ? item.link : localePath(item.link);
-          isExternal = item.link.startsWith('http');
-        } else {
-          href = localePath(`/news#news-${item._id}`);
+        if (isClickable) {
+          if (item.linkTarget?._id) {
+            if (item.linkTarget._type === 'project') {
+              href = item.linkTarget.slug
+                ? localePath(`/work/${item.linkTarget.slug}`)
+                : localePath(`/work#project-${item.linkTarget._id}`);
+            } else {
+              href = localePath(`/news#news-${item.linkTarget._id}`);
+            }
+          } else if (item._type === 'project') {
+            href = item.slug
+              ? localePath(`/work/${item.slug}`)
+              : localePath(`/work#project-${item._id}`);
+          } else if (item.link) {
+            href = item.link.startsWith('http') ? item.link : localePath(item.link);
+            isExternal = item.link.startsWith('http');
+          } else {
+            href = localePath(`/news#news-${item._id}`);
+          }
         }
 
         const displayTitle = locale === 'en' && item.titleEn ? item.titleEn : item.title;
@@ -106,15 +123,19 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
           : undefined;
         const altText = item.image?.alt || displayTitle;
 
+        const innerWrapperClass = 'block w-full group/link focus:outline-none';
         return (
           <li key={item._id || index} className={`${gridClass} block`}>
             <figure className="block w-full">
               <Link
-                href={href}
-                prefetch={!isExternal}
-                className="block w-full group/link focus:outline-none cursor-pointer"
-                target={isExternal ? '_blank' : undefined}
-                rel={isExternal ? 'noopener noreferrer' : undefined}
+                href={href || '#'}
+                prefetch={isClickable && !isExternal}
+                aria-disabled={!isClickable || undefined}
+                tabIndex={isClickable ? undefined : -1}
+                onClick={isClickable ? undefined : (e) => e.preventDefault()}
+                className={`${innerWrapperClass} ${isClickable ? 'cursor-pointer' : 'cursor-default'}`}
+                target={isClickable && isExternal ? '_blank' : undefined}
+                rel={isClickable && isExternal ? 'noopener noreferrer' : undefined}
               >
                 {/* Ett enkelt responsivt media-element (unngår dobbel videonedlasting) */}
                 {item.videoUrl ? (
@@ -217,7 +238,7 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
                     )}
                   </div>
 
-                  <h2 className="m-0 text-[1.33rem] leading-tight text-black font-normal">
+                  <h2 className="m-0 text-[1.125rem] md:text-[1.33rem] leading-tight text-black font-normal">
                     {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
                   </h2>
                 </div>

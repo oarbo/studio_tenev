@@ -146,6 +146,12 @@ export const projectType = defineType({
               title: 'Bildetekst / Caption',
               options: { columns: 2 },
             },
+            {
+              name: 'mobileOverrideGroup',
+              title: 'Desktop / Mobil (synlighet, eget bilde & crop)',
+              description: 'Mobil bruker desktop-bildet som standard. Skjul enkeltbilder eller last opp/velg et eget bilde (f.eks. stående format eller egen crop) kun for mobil.',
+              options: { columns: 2, collapsible: true, collapsed: true },
+            },
           ],
           fields: [
             defineField({
@@ -166,6 +172,35 @@ export const projectType = defineType({
               title: 'Engelsk',
               fieldset: 'captionGroup',
               components: { field: BilingualField, input: TranslateStringInput },
+            }),
+            defineField({
+              name: 'hideOnDesktop',
+              type: 'boolean',
+              title: 'Skjul på desktop',
+              fieldset: 'mobileOverrideGroup',
+              initialValue: false,
+            }),
+            defineField({
+              name: 'hideOnMobile',
+              type: 'boolean',
+              title: 'Skjul på mobil',
+              fieldset: 'mobileOverrideGroup',
+              initialValue: false,
+            }),
+            defineField({
+              name: 'mobileImage',
+              type: 'image',
+              title: 'Alternativt mobilbilde / egen crop (valgfritt)',
+              description: 'La stå tomt for å bruke desktop-bildet. Du kan også velge samme bilde fra arkivet for å sette egen crop/hotspot kun for mobil.',
+              fieldset: 'mobileOverrideGroup',
+              options: { hotspot: true },
+              fields: [
+                defineField({
+                  name: 'alt',
+                  type: 'string',
+                  title: 'Alternativ tekst (mobil, valgfri)',
+                }),
+              ],
             }),
           ],
           preview: {
@@ -677,6 +712,12 @@ export const projectType = defineType({
                       title: 'Bildetekst / Caption',
                       options: { columns: 2 },
                     },
+                    {
+                      name: 'mobileOverrideGroup',
+                      title: 'Desktop / Mobil (synlighet, eget bilde & crop)',
+                      description: 'Mobil bruker desktop-bildet som standard. Skjul enkeltbilder eller last opp/velg et eget bilde (f.eks. stående format eller egen crop) kun for mobil.',
+                      options: { columns: 2, collapsible: true, collapsed: true },
+                    },
                   ],
                   fields: [
                     defineField({
@@ -716,6 +757,35 @@ export const projectType = defineType({
                       title: 'Engelsk',
                       fieldset: 'captionGroup',
                       components: { field: BilingualField, input: TranslateStringInput },
+                    }),
+                    defineField({
+                      name: 'hideOnDesktop',
+                      type: 'boolean',
+                      title: 'Skjul på desktop',
+                      fieldset: 'mobileOverrideGroup',
+                      initialValue: false,
+                    }),
+                    defineField({
+                      name: 'hideOnMobile',
+                      type: 'boolean',
+                      title: 'Skjul på mobil',
+                      fieldset: 'mobileOverrideGroup',
+                      initialValue: false,
+                    }),
+                    defineField({
+                      name: 'mobileImage',
+                      type: 'image',
+                      title: 'Alternativt mobilbilde / egen crop (valgfritt)',
+                      description: 'La stå tomt for å bruke desktop-bildet. Du kan også velge samme bilde fra arkivet for å sette egen crop/hotspot kun for mobil.',
+                      fieldset: 'mobileOverrideGroup',
+                      options: { hotspot: true },
+                      fields: [
+                        defineField({
+                          name: 'alt',
+                          type: 'string',
+                          title: 'Alternativ tekst (mobil, valgfri)',
+                        }),
+                      ],
                     }),
                   ],
                   preview: {

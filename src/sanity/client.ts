@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { draftMode } from 'next/headers';
 import { createClient, type QueryParams } from 'next-sanity';
 import { apiVersion, dataset, projectId } from './env';
 import { applySanityCropsRecursive } from '@/utils/sanityImage';
@@ -24,6 +25,22 @@ export const noCdnClient = createClient({
   useCdn: false,
 });
 
+/**
+ * Token-autentisert klient for Draft Mode / forhåndsvisning av upubliserte utkast i Sanity Studio.
+ */
+function getPreviewClient() {
+  const token = process.env.SANITY_API_READ_TOKEN;
+  if (!token) return null;
+  return createClient({
+    projectId,
+    dataset,
+    apiVersion,
+    useCdn: false,
+    token,
+    perspective: 'previewDrafts',
+  });
+}
+
 interface SanityFetchOptions {
   query: string;
   params?: QueryParams;
@@ -36,7 +53,7 @@ const isDev = process.env.NODE_ENV === 'development';
 
 /**
  * Sentralisert Sanity-henting med Next.js cache-tags for on-demand revalidation via /api/revalidate.
- * I lokal utvikling (dev) hentes data alltid ferskt uten CDN/Next-cache slik at publiseringer i Sanity synes umiddelbart.
+ * Når Draft Mode er aktivert (fra Forhåndsvis-fanen i Sanity Studio), hentes upubliserte utkast direkte.
  */
 export async function sanityFetch<T>({
   query,
@@ -45,6 +62,25 @@ export async function sanityFetch<T>({
   revalidate = 3600,
   useCdn = true,
 }: SanityFetchOptions): Promise<T> {
+  let isDraftMode = false;
+  try {
+    const dm = await draftMode();
+    isDraftMode = dm.isEnabled;
+  } catch {
+    // Utenfor request-kontekst (f.eks. under statisk build)
+    isDraftMode = false;
+  }
+
+  if (isDraftMode) {
+    const previewClient = getPreviewClient();
+    if (previewClient) {
+      const raw = await previewClient.fetch<T>(query, params, {
+        cache: 'no-store',
+      });
+      return applySanityCropsRecursive(raw);
+    }
+  }
+
   if (isDev) {
     const raw = await noCdnClient.fetch<T>(query, params, {
       cache: 'no-store',
@@ -105,6 +141,12 @@ export const getFrontpageQuery = `
       status,
       statusEn,
       size
+    },
+    disableLink,
+    "linkTarget": linkTarget-> {
+      _id,
+      _type,
+      "slug": slug.current
     },
     "videoUrl": coalesce(
       overrideVideo.asset->url,
@@ -389,6 +431,19 @@ export const getProjectBySlugQuery = `
       "lqip": asset->metadata.lqip,
       hotspot,
       crop,
+      hideOnDesktop,
+      hideOnMobile,
+      "mobileImage": select(
+        defined(mobileImage.asset) => {
+          "url": mobileImage.asset->url,
+          "alt": mobileImage.alt,
+          "aspectRatio": mobileImage.asset->metadata.dimensions.aspectRatio,
+          "dimensions": mobileImage.asset->metadata.dimensions,
+          "lqip": mobileImage.asset->metadata.lqip,
+          "hotspot": mobileImage.hotspot,
+          "crop": mobileImage.crop
+        }
+      ),
       "filename": asset->originalFilename
     },
     _type == "carouselVideo" => {
@@ -544,6 +599,19 @@ export const getProjectBySlugQuery = `
         "lqip": asset->metadata.lqip,
         hotspot,
         crop,
+        hideOnDesktop,
+        hideOnMobile,
+        "mobileImage": select(
+          defined(mobileImage.asset) => {
+            "url": mobileImage.asset->url,
+            "alt": mobileImage.alt,
+            "aspectRatio": mobileImage.asset->metadata.dimensions.aspectRatio,
+            "dimensions": mobileImage.asset->metadata.dimensions,
+            "lqip": mobileImage.asset->metadata.lqip,
+            "hotspot": mobileImage.hotspot,
+            "crop": mobileImage.crop
+          }
+        ),
         "filename": asset->originalFilename
       },
       _type == "carouselVideo" => {
@@ -577,6 +645,19 @@ export const getProjectBySlugQuery = `
       "lqip": asset->metadata.lqip,
       hotspot,
       crop,
+      hideOnDesktop,
+      hideOnMobile,
+      "mobileImage": select(
+        defined(mobileImage.asset) => {
+          "url": mobileImage.asset->url,
+          "alt": mobileImage.alt,
+          "aspectRatio": mobileImage.asset->metadata.dimensions.aspectRatio,
+          "dimensions": mobileImage.asset->metadata.dimensions,
+          "lqip": mobileImage.asset->metadata.lqip,
+          "hotspot": mobileImage.hotspot,
+          "crop": mobileImage.crop
+        }
+      ),
       "filename": asset->originalFilename
     },
     columnsCount,

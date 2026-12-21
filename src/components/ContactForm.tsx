@@ -334,7 +334,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
               htmlFor="contact-firstname"
               className={`pointer-events-none absolute left-0 select-none transition-[top,font-size] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isFirstNameFloating
-                  ? 'top-[6px] text-[calc(1rem-3px)] font-normal'
+                  ? 'top-[4px] md:top-[6px] text-[calc(1rem-3px)] font-normal'
                   : 'top-5 text-[1.125rem] md:text-[1.2rem] font-normal'
               } ${fieldErrors.firstName ? 'text-red-600' : 'text-black'}`}
             >
@@ -376,7 +376,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
               htmlFor="contact-lastname"
               className={`pointer-events-none absolute left-0 select-none transition-[top,font-size] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isLastNameFloating
-                  ? 'top-[6px] text-[calc(1rem-3px)] font-normal'
+                  ? 'top-[4px] md:top-[6px] text-[calc(1rem-3px)] font-normal'
                   : 'top-5 text-[1.125rem] md:text-[1.2rem] font-normal'
               } ${fieldErrors.lastName ? 'text-red-600' : 'text-black'}`}
             >
@@ -421,7 +421,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
               htmlFor="contact-email"
               className={`pointer-events-none absolute left-0 select-none transition-[top,font-size] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isEmailFloating
-                  ? 'top-[6px] text-[calc(1rem-3px)] font-normal'
+                  ? 'top-[4px] md:top-[6px] text-[calc(1rem-3px)] font-normal'
                   : 'top-5 text-[1.125rem] md:text-[1.2rem] font-normal'
               } ${fieldErrors.email ? 'text-red-600' : 'text-black'}`}
             >
@@ -465,7 +465,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
               htmlFor="contact-phone"
               className={`pointer-events-none absolute left-0 select-none transition-[top,font-size] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 isPhoneFloating
-                  ? 'top-[6px] text-[calc(1rem-3px)] font-normal'
+                  ? 'top-[4px] md:top-[6px] text-[calc(1rem-3px)] font-normal'
                   : 'top-5 text-[1.125rem] md:text-[1.2rem] font-normal'
               } ${fieldErrors.phone ? 'text-red-600' : 'text-black'}`}
             >
@@ -502,7 +502,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
             htmlFor="contact-message"
             className={`pointer-events-none absolute left-0 select-none transition-[top,font-size] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               isMessageFloating
-                ? 'top-[6px] text-[calc(1rem-3px)] font-normal'
+                ? 'top-[4px] md:top-[6px] text-[calc(1rem-3px)] font-normal'
                 : 'top-5 text-[1.125rem] md:text-[1.2rem] font-normal'
             } ${fieldErrors.message ? 'text-red-600' : 'text-black'}`}
           >
