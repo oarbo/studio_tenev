@@ -25,19 +25,23 @@ export const noCdnClient = createClient({
 });
 
 /**
- * Token-autentisert klient for Draft Mode / forhåndsvisning av upubliserte utkast i Sanity Studio.
+ * Memoisert token-autentisert klient for Draft Mode / forhåndsvisning av upubliserte utkast.
  */
+let cachedPreviewClient: ReturnType<typeof createClient> | null = null;
 function getPreviewClient() {
   const token = process.env.SANITY_API_READ_TOKEN;
   if (!token) return null;
-  return createClient({
-    projectId,
-    dataset,
-    apiVersion,
-    useCdn: false,
-    token,
-    perspective: 'previewDrafts',
-  });
+  if (!cachedPreviewClient) {
+    cachedPreviewClient = createClient({
+      projectId,
+      dataset,
+      apiVersion,
+      useCdn: false,
+      token,
+      perspective: 'previewDrafts',
+    });
+  }
+  return cachedPreviewClient;
 }
 
 interface SanityFetchOptions {
@@ -52,7 +56,8 @@ const isDev = process.env.NODE_ENV === 'development';
 
 /**
  * Sentralisert Sanity-henting med Next.js cache-tags for on-demand revalidation via /api/revalidate.
- * Når Draft Mode er aktivert (fra Forhåndsvis-fanen i Sanity Studio), hentes upubliserte utkast direkte.
+ * For å unngå Cloudflare Workers Free CPU-grense (Error 1102 / 10ms) brukes alltid
+ * hurtigbufret publisert henting på produksjonssider med mindre Draft Mode er eksplisitt aktivert.
  */
 export async function sanityFetch<T>({
   query,
@@ -61,27 +66,24 @@ export async function sanityFetch<T>({
   revalidate = 3600,
   useCdn = true,
 }: SanityFetchOptions): Promise<T> {
-  // Draft Mode sjekkes kun når SANITY_API_READ_TOKEN er satt og pakkes trygt i try/catch
-  // slik at publiserte sider på Cloudflare Workers aldri krasjer hvis draftMode ikke er tilgjengelig.
-  if (process.env.SANITY_API_READ_TOKEN) {
-    try {
-      const { draftMode } = await import('next/headers');
-      const dm = await draftMode();
-      if (dm.isEnabled) {
-        const previewClient = getPreviewClient();
-        if (previewClient) {
-          const raw = await previewClient.fetch<T>(query, params, {
-            cache: 'no-store',
-          });
-          return applySanityCropsRecursive(raw);
-        }
-      }
-    } catch {
-      // Faller rolig tilbake til vanlig publisert henting
-    }
-  }
-
   if (isDev) {
+    if (process.env.SANITY_API_READ_TOKEN) {
+      try {
+        const { draftMode } = await import('next/headers');
+        const dm = await draftMode();
+        if (dm.isEnabled) {
+          const previewClient = getPreviewClient();
+          if (previewClient) {
+            const raw = await previewClient.fetch<T>(query, params, {
+              cache: 'no-store',
+            });
+            return applySanityCropsRecursive(raw);
+          }
+        }
+      } catch {
+        // Faller tilbake til vanlig dev-henting
+      }
+    }
     const raw = await noCdnClient.fetch<T>(query, params, {
       cache: 'no-store',
     });
