@@ -1,5 +1,4 @@
 import { cache } from 'react';
-import { draftMode } from 'next/headers';
 import { createClient, type QueryParams } from 'next-sanity';
 import { apiVersion, dataset, projectId } from './env';
 import { applySanityCropsRecursive } from '@/utils/sanityImage';
@@ -62,22 +61,23 @@ export async function sanityFetch<T>({
   revalidate = 3600,
   useCdn = true,
 }: SanityFetchOptions): Promise<T> {
-  let isDraftMode = false;
-  try {
-    const dm = await draftMode();
-    isDraftMode = dm.isEnabled;
-  } catch {
-    // Utenfor request-kontekst (f.eks. under statisk build)
-    isDraftMode = false;
-  }
-
-  if (isDraftMode) {
-    const previewClient = getPreviewClient();
-    if (previewClient) {
-      const raw = await previewClient.fetch<T>(query, params, {
-        cache: 'no-store',
-      });
-      return applySanityCropsRecursive(raw);
+  // Draft Mode sjekkes kun når SANITY_API_READ_TOKEN er satt og pakkes trygt i try/catch
+  // slik at publiserte sider på Cloudflare Workers aldri krasjer hvis draftMode ikke er tilgjengelig.
+  if (process.env.SANITY_API_READ_TOKEN) {
+    try {
+      const { draftMode } = await import('next/headers');
+      const dm = await draftMode();
+      if (dm.isEnabled) {
+        const previewClient = getPreviewClient();
+        if (previewClient) {
+          const raw = await previewClient.fetch<T>(query, params, {
+            cache: 'no-store',
+          });
+          return applySanityCropsRecursive(raw);
+        }
+      }
+    } catch {
+      // Faller rolig tilbake til vanlig publisert henting
     }
   }
 
