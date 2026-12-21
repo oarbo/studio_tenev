@@ -35,6 +35,31 @@ interface ProjectCarouselProps {
   items: ProjectCarouselItem[];
 }
 
+const LAST_WORK_PROJECT_KEY = 'st_last_work_project';
+
+function getSlideIndexForProject(
+  displayItems: ProjectCarouselItem[],
+  isTwoItems: boolean,
+  targetKey: string | null | undefined
+): number {
+  const fallback = isTwoItems ? 1 : 0;
+  if (!targetKey) return fallback;
+  const idx = displayItems.findIndex(
+    (it) => it._id === targetKey || it.slug === targetKey
+  );
+  if (idx === -1) return fallback;
+  if (isTwoItems) return idx === 0 ? 1 : 2;
+  return idx;
+}
+
+function saveLastWorkProject(item: Pick<ProjectCarouselItem, '_id' | 'slug'>) {
+  try {
+    window.sessionStorage.setItem(LAST_WORK_PROJECT_KEY, item.slug || item._id);
+  } catch {
+    // ignorer lagringsfeil
+  }
+}
+
 /**
  * Karusellvisning for prosjekter på /work.
  * Ved kun 2 prosjekter dupliseres prosjekt 2 slik at det vises både før og etter prosjekt 1 [B, A, B, A, B, A, B, A].
@@ -84,7 +109,9 @@ function ProjectCarouselInner({
   // FLIP (First, Last, Invert, Play) kort-shuffling for karusellbilder
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const prevCardPositions = useRef<Map<string, number>>(new Map());
-  const isFirstCarouselRender = useRef(true);
+  const prevDisplayItemsRef = useRef<ProjectCarouselItem[] | null>(null);
+  const restoredProjectKeyRef = useRef<string | null | undefined>(undefined);
+  const restoredAtRef = useRef<number>(0);
 
   // Hjelpefunksjon for å lagre nåværende skjermposisjon (X) for hvert prosjekt
   const captureCardPositions = useCallback(() => {
@@ -127,9 +154,33 @@ function ProjectCarouselInner({
   useLayoutEffect(() => {
     if (!emblaApi) return;
 
-    if (isFirstCarouselRender.current) {
-      isFirstCarouselRender.current = false;
-      emblaApi.reInit({ startIndex });
+    const isInitialOrStrictRemount =
+      prevDisplayItemsRef.current === null || prevDisplayItemsRef.current === displayItems;
+
+    if (isInitialOrStrictRemount) {
+      if (restoredProjectKeyRef.current === undefined) {
+        let saved: string | null = null;
+        try {
+          saved = window.sessionStorage.getItem(LAST_WORK_PROJECT_KEY);
+          if (saved) {
+            window.sessionStorage.removeItem(LAST_WORK_PROJECT_KEY);
+          }
+        } catch {
+          // ignorer lagringsfeil
+        }
+        restoredProjectKeyRef.current = saved;
+        if (saved) {
+          restoredAtRef.current = Date.now();
+        }
+      }
+
+      prevDisplayItemsRef.current = displayItems;
+      const resolvedStartIndex = getSlideIndexForProject(
+        displayItems,
+        isTwoItems,
+        restoredProjectKeyRef.current
+      );
+      emblaApi.reInit({ startIndex: resolvedStartIndex });
       prevCardPositions.current = captureCardPositions();
 
       // Samme sideveis «shuffle»-inngang når man returnerer fra en prosjektside på desktop
@@ -147,7 +198,10 @@ function ProjectCarouselInner({
           const rect = el.getBoundingClientRect();
           const cardCenter = rect.left + rect.width / 2;
           // Hold det midtstilte prosjektbildet i ro slik at overgangen føles stødig
-          if (Math.abs(cardCenter - screenCenter) < rect.width * 0.45 && key.endsWith(`-${startIndex}`)) {
+          if (
+            Math.abs(cardCenter - screenCenter) < rect.width * 0.45 &&
+            key.endsWith(`-${resolvedStartIndex}`)
+          ) {
             return;
           }
           const isRight = cardCenter >= screenCenter;
@@ -181,8 +235,21 @@ function ProjectCarouselInner({
       return;
     }
 
-    // 1. Sentrer umiddelbart første bilde i den nye kategorien (i fokus)
-    emblaApi.reInit({ startIndex });
+    prevDisplayItemsRef.current = displayItems;
+
+    // Hvis kategorien nettopp synkroniserte rett etter retur fra et prosjekt (f.eks. klikk på «Arbeid»),
+    // behold det husket prosjektet i sentrum i stedet for å hoppe til første prosjekt.
+    const isImmediateReturnSync =
+      Boolean(restoredProjectKeyRef.current) && Date.now() - restoredAtRef.current < 350;
+    const targetStartIndex = isImmediateReturnSync
+      ? getSlideIndexForProject(displayItems, isTwoItems, restoredProjectKeyRef.current)
+      : startIndex;
+    if (!isImmediateReturnSync) {
+      restoredProjectKeyRef.current = null;
+    }
+
+    // 1. Sentrer umiddelbart første bilde i den nye kategorien (eller husket prosjekt ved retur)
+    emblaApi.reInit({ startIndex: targetStartIndex });
 
     // 2. Mål nye posisjoner og regn ut deltaX
     const oldPositions = prevCardPositions.current;
@@ -234,7 +301,7 @@ function ProjectCarouselInner({
       cancelAnimationFrame(animId);
       clearTimeout(cleanupTimer);
     };
-  }, [displayItems, emblaApi, startIndex, captureCardPositions]);
+  }, [displayItems, emblaApi, startIndex, isTwoItems, captureCardPositions]);
 
   const [hoveredRole, setHoveredRole] = React.useState<'prev' | 'center' | 'next' | 'default'>('center');
   const lastPointerXRef = React.useRef<number | null>(null);
@@ -700,6 +767,8 @@ function ProjectCarouselInner({
                           }
                           return;
                         }
+
+                        saveLastWorkProject(item);
                       }}
                       className={`block w-full h-full group relative ${cursorClass}`}
                       draggable={false}
@@ -766,7 +835,9 @@ function ProjectCarouselInner({
                           if (didDragRef.current) {
                             e.preventDefault();
                             e.stopPropagation();
+                            return;
                           }
+                          saveLastWorkProject(item);
                         }}
                         className="inline-block max-w-full text-black text-[1.125rem] font-normal leading-tight truncate hover:underline underline-offset-4 decoration-1 cursor-pointer"
                       >

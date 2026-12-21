@@ -100,53 +100,85 @@ function ClampedText({
     }
 
     const compute = () => {
-      // 1. Measure true single line height
-      el.textContent = '\u00A0';
-      const singleLineHeight = el.scrollHeight || 24;
-      // Allow up to maxLines (e.g. 6 lines), but strictly not an extra 7th line
-      const maxAllowedHeight = Math.floor(singleLineHeight * maxLines) + 2;
+      const width = el.getBoundingClientRect().width;
+      if (!width) return;
 
-      // 2. Temporarily render full text to check if it fits within maxLines
-      el.textContent = text;
-      if (el.scrollHeight <= maxAllowedHeight) {
-        setDisplayText(text);
-        return;
-      }
+      const cs = window.getComputedStyle(el);
+      const probe = document.createElement('p');
+      probe.style.position = 'fixed';
+      probe.style.top = '-99999px';
+      probe.style.left = '-99999px';
+      probe.style.visibility = 'hidden';
+      probe.style.pointerEvents = 'none';
+      probe.style.margin = '0';
+      probe.style.width = `${width}px`;
+      probe.style.boxSizing = cs.boxSizing;
+      probe.style.padding = cs.padding;
+      probe.style.fontFamily = cs.fontFamily;
+      probe.style.fontSize = cs.fontSize;
+      probe.style.fontWeight = cs.fontWeight;
+      probe.style.fontStyle = cs.fontStyle;
+      probe.style.lineHeight = cs.lineHeight;
+      probe.style.letterSpacing = cs.letterSpacing;
+      probe.style.wordSpacing = cs.wordSpacing;
+      probe.style.whiteSpace = cs.whiteSpace;
+      probe.style.wordBreak = cs.wordBreak;
+      probe.style.overflowWrap = cs.overflowWrap;
+      probe.style.hyphens = cs.hyphens;
+      probe.lang = el.closest('[lang]')?.getAttribute('lang') || document.documentElement.lang || '';
 
-      // 3. Overflows maxLines: binary search for max words that fit with non-breaking ellipsis "\u00A0…"
-      const words = text.split(/\s+/).filter(Boolean);
-      let low = 0;
-      let high = words.length;
-      let best = 0;
+      document.body.appendChild(probe);
+      try {
+        // 1. Measure true single line height
+        probe.textContent = '\u00A0';
+        const singleLineHeight = probe.scrollHeight || 24;
+        // Allow up to maxLines (e.g. 6 lines), but strictly not an extra 7th line
+        const maxAllowedHeight = Math.floor(singleLineHeight * maxLines) + 2;
 
-      while (low <= high) {
-        const mid = Math.floor((low + high) / 2);
-        el.textContent = words.slice(0, mid).join(' ') + '\u00A0…';
-        if (el.scrollHeight <= maxAllowedHeight) {
-          best = mid;
-          low = mid + 1;
-        } else {
-          high = mid - 1;
+        // 2. Render full text in offscreen probe to check if it fits within maxLines
+        probe.textContent = text;
+        if (probe.scrollHeight <= maxAllowedHeight) {
+          setDisplayText(text);
+          return;
         }
-      }
 
-      if (best > 0 && best < words.length) {
-        const candidateWords = words.slice(0, best);
-        candidateWords[candidateWords.length - 1] = candidateWords[candidateWords.length - 1].replace(/[,.;:–—\s]+$/, '');
-        let candidateText = candidateWords.join(' ') + '\u00A0…';
-        el.textContent = candidateText;
+        // 3. Overflows maxLines: binary search for max words that fit with non-breaking ellipsis "\u00A0…"
+        const words = text.split(/\s+/).filter(Boolean);
+        let low = 0;
+        let high = words.length;
+        let best = 0;
 
-        // Verify and pull back word if ellipsis causes it to spill onto line 7
-        while (candidateWords.length > 1 && el.scrollHeight > maxAllowedHeight) {
-          candidateWords.pop();
+        while (low <= high) {
+          const mid = Math.floor((low + high) / 2);
+          probe.textContent = words.slice(0, mid).join(' ') + '\u00A0…';
+          if (probe.scrollHeight <= maxAllowedHeight) {
+            best = mid;
+            low = mid + 1;
+          } else {
+            high = mid - 1;
+          }
+        }
+
+        if (best > 0 && best < words.length) {
+          const candidateWords = words.slice(0, best);
           candidateWords[candidateWords.length - 1] = candidateWords[candidateWords.length - 1].replace(/[,.;:–—\s]+$/, '');
-          candidateText = candidateWords.join(' ') + '\u00A0…';
-          el.textContent = candidateText;
-        }
+          let candidateText = candidateWords.join(' ') + '\u00A0…';
+          probe.textContent = candidateText;
 
-        setDisplayText(candidateText);
-      } else {
-        setDisplayText(text);
+          // Verify and pull back word if ellipsis causes it to spill onto line 7
+          while (candidateWords.length > 1 && probe.scrollHeight > maxAllowedHeight) {
+            candidateWords.pop();
+            candidateWords[candidateWords.length - 1] = candidateWords[candidateWords.length - 1].replace(/[,.;:–—\s]+$/, '');
+            candidateText = candidateWords.join(' ') + '\u00A0…';
+            probe.textContent = candidateText;
+          }
+
+          setDisplayText(candidateText);
+        } else {
+          setDisplayText(text);
+        }
+      } finally {
+        probe.remove();
       }
     };
 
@@ -553,6 +585,16 @@ export default function ProjectList({
                             <Link
                               href={projectHref}
                               prefetch={true}
+                              onClick={() => {
+                                try {
+                                  window.sessionStorage.setItem(
+                                    'st_last_work_project',
+                                    item.slug || item._id
+                                  );
+                                } catch {
+                                  // ignorer lagringsfeil
+                                }
+                              }}
                               className="inline-block border-b border-black hover:opacity-70 transition-opacity"
                             >
                               {t('goToProject')}
