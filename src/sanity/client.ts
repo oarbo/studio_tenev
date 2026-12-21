@@ -24,26 +24,6 @@ export const noCdnClient = createClient({
   useCdn: false,
 });
 
-/**
- * Memoisert token-autentisert klient for Draft Mode / forhåndsvisning av upubliserte utkast.
- */
-let cachedPreviewClient: ReturnType<typeof createClient> | null = null;
-function getPreviewClient() {
-  const token = process.env.SANITY_API_READ_TOKEN;
-  if (!token) return null;
-  if (!cachedPreviewClient) {
-    cachedPreviewClient = createClient({
-      projectId,
-      dataset,
-      apiVersion,
-      useCdn: false,
-      token,
-      perspective: 'previewDrafts',
-    });
-  }
-  return cachedPreviewClient;
-}
-
 interface SanityFetchOptions {
   query: string;
   params?: QueryParams;
@@ -56,8 +36,7 @@ const isDev = process.env.NODE_ENV === 'development';
 
 /**
  * Sentralisert Sanity-henting med Next.js cache-tags for on-demand revalidation via /api/revalidate.
- * For å unngå Cloudflare Workers Free CPU-grense (Error 1102 / 10ms) brukes alltid
- * hurtigbufret publisert henting på produksjonssider med mindre Draft Mode er eksplisitt aktivert.
+ * I lokal utvikling (dev) hentes data alltid ferskt uten CDN/Next-cache slik at publiseringer i Sanity synes umiddelbart.
  */
 export async function sanityFetch<T>({
   query,
@@ -67,23 +46,6 @@ export async function sanityFetch<T>({
   useCdn = true,
 }: SanityFetchOptions): Promise<T> {
   if (isDev) {
-    if (process.env.SANITY_API_READ_TOKEN) {
-      try {
-        const { draftMode } = await import('next/headers');
-        const dm = await draftMode();
-        if (dm.isEnabled) {
-          const previewClient = getPreviewClient();
-          if (previewClient) {
-            const raw = await previewClient.fetch<T>(query, params, {
-              cache: 'no-store',
-            });
-            return applySanityCropsRecursive(raw);
-          }
-        }
-      } catch {
-        // Faller tilbake til vanlig dev-henting
-      }
-    }
     const raw = await noCdnClient.fetch<T>(query, params, {
       cache: 'no-store',
     });

@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import type { StructureResolver } from 'sanity/structure';
 import OrderableProjectList from './components/OrderableProjectList';
-import SanityPreviewPane from './components/SanityPreviewPane';
 
 // Tannhjulikon for Site Settings (standard 1em SVG som matcher Sanity UI)
 const SettingsGearIcon = () =>
@@ -60,15 +59,7 @@ export const structure: StructureResolver = (S) =>
       S.listItem()
         .id('landingPage')
         .title('Landing Page')
-        .child(
-          S.editor()
-            .schemaType('landingPage')
-            .documentId('landingPage')
-            .views([
-              S.view.form().title('Rediger'),
-              S.view.component(SanityPreviewPane).title('Forhåndsvis'),
-            ])
-        ),
+        .child(S.editor().schemaType('landingPage').documentId('landingPage')),
       S.listItem()
         .id('project')
         .title('Work')
@@ -81,24 +72,12 @@ export const structure: StructureResolver = (S) =>
               S.document()
                 .schemaType('project')
                 .documentId(documentId)
-                .views([
-                  S.view.form().title('Rediger'),
-                  S.view.component(SanityPreviewPane).title('Forhåndsvis'),
-                ])
             )
         ),
       S.listItem()
         .id('studio')
         .title('Studio')
-        .child(
-          S.editor()
-            .schemaType('studio')
-            .documentId('studio')
-            .views([
-              S.view.form().title('Rediger'),
-              S.view.component(SanityPreviewPane).title('Forhåndsvis'),
-            ])
-        ),
+        .child(S.editor().schemaType('studio').documentId('studio')),
       S.listItem()
         .id('news')
         .title('News')
@@ -107,15 +86,6 @@ export const structure: StructureResolver = (S) =>
           S.documentTypeList('news')
             .title('News')
             .filter('_type == "news" && trashed != true')
-            .child((documentId) =>
-              S.document()
-                .schemaType('news')
-                .documentId(documentId)
-                .views([
-                  S.view.form().title('Rediger'),
-                  S.view.component(SanityPreviewPane).title('Forhåndsvis'),
-                ])
-            )
         ),
       ...S.documentTypeListItems().filter(
         (listItem) =>
