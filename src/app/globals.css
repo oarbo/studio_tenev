@@ -670,8 +670,21 @@ article p,
     padding-right: 0 !important;
   }
 
-  /* Tablet (768px – 1279.98px): full bredde helt ut til margene, beskjær innholdet (object-fit: cover) */
+  /* Tablet (768px – 1279.98px): ingen beskjæring (object-fit: contain), sentrert som på desktop */
   @media (min-width: 768px) {
+    .carousel-hero-container.project-detail-hero {
+      --work-carousel-space: clamp(3.9rem, 9.2vh, 5.5rem);
+      --work-carousel-space: clamp(3.9rem, 9.2dvh, 5.5rem);
+      --carousel-h: max(220px, calc(100vh - (2 * var(--work-carousel-space))));
+      --carousel-h: max(220px, calc(100dvh - (2 * var(--work-carousel-space))));
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-top: var(--work-carousel-space) !important;
+      padding-bottom: var(--work-carousel-space) !important;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
     .carousel-tablet-view .carousel-card,
     .carousel-tablet-view .carousel-static-card {
       width: 100% !important;
@@ -698,6 +711,15 @@ article p,
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
+  }
+
+  /* Tablet / iPad (768px – 1279.98px): ingen beskjæring i bildekaruseller (som på desktop) */
+  @media (min-width: 768px) {
+    .carousel-tablet-view .carousel-image-container video,
+    .carousel-tablet-view .carousel-image-container img {
+      object-fit: contain !important;
+      object-position: center center !important;
+    }
   }
 
   /* Karusell i sidebyggeren (tegninger, planer og bilder):
@@ -862,10 +884,17 @@ article p,
 
   @media (min-width: 768px) {
     .carousel-hero-container.work-carousel-hero.carousel-tablet-view {
-      --work-carousel-space: clamp(7.25rem, 11vh, 8.5rem);
-      --work-carousel-space: clamp(7.25rem, 11dvh, 8.5rem);
+      --work-carousel-space: clamp(3.9rem, 9.2vh, 5.5rem);
+      --work-carousel-space: clamp(3.9rem, 9.2dvh, 5.5rem);
       --carousel-h: max(220px, calc(100vh - (2 * var(--work-carousel-space))));
       --carousel-h: max(220px, calc(100dvh - (2 * var(--work-carousel-space))));
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-top: var(--work-carousel-space) !important;
+      padding-bottom: var(--work-carousel-space) !important;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
   }
 
