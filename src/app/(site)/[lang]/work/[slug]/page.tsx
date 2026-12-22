@@ -521,7 +521,7 @@ export default async function ProjectDetailPage({
       return (
         <div key={block._key} className={`${gridClass} group relative flex flex-col`}>
           <div
-            className="relative w-full bg-gray-100"
+            className="relative w-full bg-transparent"
             style={{ aspectRatio: block.imageAspectRatio || 1.33 }}
           >
             <SanityImage
@@ -545,7 +545,7 @@ export default async function ProjectDetailPage({
       const { gridClass } = getContentGridClassAndSizes(block.size, { fullBleedOnDesktop: true });
       return (
         <div key={block._key} className={`${gridClass} group relative flex flex-col`}>
-          <div className="relative w-full bg-gray-100 aspect-video">
+          <div className="relative w-full bg-transparent aspect-video">
             <video
               src={block.videoUrl}
               autoPlay
@@ -639,7 +639,7 @@ export default async function ProjectDetailPage({
                 return (
                   <div key={col._key} className="flex flex-col">
                     <div
-                      className="relative w-full bg-gray-100"
+                      className="relative w-full bg-transparent"
                       style={{
                         aspectRatio:
                           col.imageAspectRatio ||
@@ -669,7 +669,7 @@ export default async function ProjectDetailPage({
               if (col._type === 'columnVideo' && col.videoUrl) {
                 return (
                   <div key={col._key} className="flex flex-col">
-                    <div className="relative w-full bg-gray-100 aspect-video">
+                    <div className="relative w-full bg-transparent aspect-video">
                       <video
                         src={col.videoUrl}
                         autoPlay
@@ -896,11 +896,8 @@ export default async function ProjectDetailPage({
         key={slide._key || slide.videoUrl || slide.url || idx}
         className="w-full px-side-padding m-0 flex flex-col"
       >
-        <div
-          className="relative w-full bg-white"
-          style={{ aspectRatio: ar }}
-        >
-          {slide.type === 'video' && slide.videoUrl ? (
+        {slide.type === 'video' && slide.videoUrl ? (
+          <div className="relative w-full bg-white">
             <video
               src={slide.videoUrl}
               poster={slide.posterUrl}
@@ -909,21 +906,28 @@ export default async function ProjectDetailPage({
               loop
               playsInline
               preload="metadata"
-              className="w-full h-full object-contain block"
+              className="w-full h-auto block"
             />
-          ) : slide.url ? (
-            <SanityImage
-              src={slide.url}
-              alt={altText}
-              fill
-              className="object-contain"
-              sizes="100vw"
-              priority={isPriority}
-              lqip={slide.lqip}
-              hotspot={slide.hotspot}
-            />
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <div
+            className="relative w-full bg-white"
+            style={{ aspectRatio: ar }}
+          >
+            {slide.url ? (
+              <SanityImage
+                src={slide.url}
+                alt={altText}
+                fill
+                className="object-contain"
+                sizes="100vw"
+                priority={isPriority}
+                lqip={slide.lqip}
+                hotspot={slide.hotspot}
+              />
+            ) : null}
+          </div>
+        )}
       </figure>
     );
   };
@@ -1224,7 +1228,7 @@ export default async function ProjectDetailPage({
       />
 
       <div
-        className={`hidden md:flex w-full flex-col ${
+        className={`hidden md:landscape:flex xl:flex w-full flex-col ${
           selectedProjects.length > 0
             ? ''
             : 'mb-[calc(3.5rem-var(--fm-1))] md:mb-[calc(4.5rem-var(--fm-1))] xl:mb-[calc(var(--work-carousel-space)-var(--fm-1))]'
@@ -1332,7 +1336,7 @@ export default async function ProjectDetailPage({
                   {project.gallery.map((img, idx) => (
                     <div key={idx} className="flex flex-col">
                       <div
-                        className="relative w-full bg-gray-100"
+                        className="relative w-full bg-transparent"
                         style={{ aspectRatio: img.aspectRatio || 1.33 }}
                       >
                         <SanityImage

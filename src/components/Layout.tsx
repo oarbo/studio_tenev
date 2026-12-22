@@ -22,13 +22,13 @@ export default function Layout({
       <Header projectTitle={projectTitle} projectTitleEn={projectTitleEn} />
       <main
         className={`${
-          noPadding ? '' : 'pt-[4.25rem] md:pt-24 pb-mobile-module-gap md:pb-42'
+          noPadding ? '' : 'pt-[4.25rem] md:pt-24 pb-mobile-module-gap md:landscape:pb-42 xl:pb-42'
         } w-full min-w-0 grow`}
       >
         {children}
       </main>
       {hideMobileFooter ? (
-        <div className="hidden md:block">
+        <div className="hidden md:landscape:block xl:block">
           <Footer />
         </div>
       ) : (

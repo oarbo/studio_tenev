@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { getProjectsData } from '@/sanity/client';
 import WorkFilter from '@/components/WorkFilter';
-import WorkCategoryNav from '@/components/WorkCategoryNav';
 import ProjectCarousel from '@/components/ProjectCarousel';
 import WorkMobileFeed from '@/components/WorkMobileFeed';
 import WorkMobileCategoryDock from '@/components/WorkMobileCategoryDock';
@@ -220,7 +219,7 @@ export default async function ProjectsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(workJsonLd) }}
       />
-      <div className="w-full flex flex-col mb-[calc(1*var(--fm))] md:mb-42 relative">
+      <div className="w-full flex flex-col mb-mobile-module-gap md:landscape:mb-42 xl:mb-42 relative">
         <h1 className="sr-only">
           {isEn
             ? 'Work — Architecture Projects by Studio Tenev'
@@ -228,18 +227,13 @@ export default async function ProjectsPage({
         </h1>
 
         <section className="relative w-full">
-          {/* Tablet (md til < xl) kategorimeny øverst — skjult på mobil og desktop */}
-          <div className="hidden md:flex xl:hidden absolute top-0 left-0 right-0 z-10 justify-center items-center pt-[calc(4.25rem+1em)] pb-0 px-side-padding pointer-events-none">
-            <WorkCategoryNav className="pointer-events-auto" />
-          </div>
-
-          {/* Mobil (< md): vertikal stabling lik landingssiden med kun prosjekttittel */}
-          <div className="block md:hidden w-full">
+          {/* Mobil (< md) og stående iPad (md portrait): vertikal stabling lik landingssiden */}
+          <div className="block md:landscape:hidden xl:hidden w-full">
             <WorkMobileFeed items={carouselItems} />
           </div>
 
-          {/* Tablet & Desktop (>= md): uendret karusell */}
-          <div id="project-carousel" className="hidden md:block w-full">
+          {/* Liggende iPad (md landscape) og Desktop (>= xl): horisontal karusell */}
+          <div id="project-carousel" className="hidden md:landscape:block xl:block w-full">
             <ProjectCarousel items={carouselItems} />
           </div>
         </section>

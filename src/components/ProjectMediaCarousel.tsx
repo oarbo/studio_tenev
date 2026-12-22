@@ -336,7 +336,11 @@ function ProjectMediaCarouselInner({
 
   useEffect(() => {
     if (!emblaApi || isInline || singleSlide || hasEnteredRef.current) return;
-    if (typeof window === 'undefined' || window.innerWidth < 1280) return;
+    const isDesktopOrLandscapeTablet =
+      typeof window !== 'undefined' &&
+      (window.innerWidth >= 1280 ||
+        (window.innerWidth >= 768 && window.innerWidth > window.innerHeight));
+    if (!isDesktopOrLandscapeTablet) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       hasEnteredRef.current = true;
     try {
@@ -449,7 +453,11 @@ function ProjectMediaCarouselInner({
   // Oppdaterer peker (< eller >) rAF-throttlet basert på om musen er til venstre eller høyre for midtaksen
   const updateCursorOnMove = useCallback(
     (clientX: number, clientY: number) => {
-      if (typeof window === 'undefined' || window.innerWidth < 1280) return;
+      const isDesktopOrLandscapeTablet =
+      typeof window !== 'undefined' &&
+      (window.innerWidth >= 1280 ||
+        (window.innerWidth >= 768 && window.innerWidth > window.innerHeight));
+    if (!isDesktopOrLandscapeTablet) return;
 
       latestMousePosRef.current = { x: clientX, y: clientY };
 
@@ -950,7 +958,11 @@ export default function ProjectMediaCarousel({
     if (isInline) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (typeof window === 'undefined' || window.innerWidth < 1280) return;
+      const isDesktopOrLandscapeTablet =
+      typeof window !== 'undefined' &&
+      (window.innerWidth >= 1280 ||
+        (window.innerWidth >= 768 && window.innerWidth > window.innerHeight));
+    if (!isDesktopOrLandscapeTablet) return;
       const activeTag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (['input', 'textarea', 'select'].includes(activeTag)) return;
 

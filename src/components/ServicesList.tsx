@@ -4,20 +4,26 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { renderTypography } from '@/utils/typography';
-import { SERVICE_PHASES } from '@/data/servicePhases';
+import { SERVICE_PHASES, type ServicePhase } from '@/data/servicePhases';
 
 export type { ServicePhase } from '@/data/servicePhases';
 
-export default function ServicesList() {
+interface ServicesListProps {
+  phases?: ServicePhase[];
+  ctaLabel?: string;
+}
+
+export default function ServicesList({ phases, ctaLabel }: ServicesListProps = {}) {
   const { locale, localePath, t } = useLanguage();
   const [activeId, setActiveId] = useState<string | null>(null);
   const lang = locale === 'en' ? 'en-GB' : 'nb';
+  const activePhases = phases && phases.length > 0 ? phases : SERVICE_PHASES;
 
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace('#', '');
       if (hash) {
-        const found = SERVICE_PHASES.find((p) => p.id === hash || `fase-${p.number}` === hash);
+        const found = activePhases.find((p) => p.id === hash || `fase-${p.number}` === hash);
         if (found) {
           setActiveId(found.id);
           setTimeout(() => {
@@ -33,7 +39,7 @@ export default function ServicesList() {
     handleHash();
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
+  }, [activePhases]);
 
   const toggleItem = (id: string) => {
     setActiveId(activeId === id ? null : id);
@@ -41,16 +47,16 @@ export default function ServicesList() {
 
   return (
     <div className="w-full flex flex-col">
-      {SERVICE_PHASES.map((phase, index) => {
+      {activePhases.map((phase, index) => {
         const isActive = activeId === phase.id;
-        const title = locale === 'en' ? phase.titleEn : phase.title;
-        const description = locale === 'en' ? phase.descriptionEn : phase.description;
+        const title = locale === 'en' ? (phase.titleEn || phase.title) : phase.title;
+        const description = locale === 'en' ? (phase.descriptionEn || phase.description) : phase.description;
 
         return (
           <div key={phase.id} id={phase.id} className="w-full scroll-mt-32">
             <div
               className={`border-black ${index === 0 ? 'border-t' : ''} ${
-                index === SERVICE_PHASES.length - 1 ? '' : 'border-b'
+                index === activePhases.length - 1 ? '' : 'border-b'
               }`}
             >
               <button
@@ -92,7 +98,7 @@ export default function ServicesList() {
           href={localePath('/kontakt')}
           className="underline underline-offset-4 decoration-1 cursor-pointer inline-block"
         >
-          {t('bookConsultation')}
+          {ctaLabel || t('bookConsultation')}
         </Link>
       </div>
     </div>

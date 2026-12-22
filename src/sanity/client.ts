@@ -707,6 +707,14 @@ export const getAllProjectsSummaryQuery = `
   contractor,
   use,
   type,
+  "carouselLandscapeImage": carouselMedia[_type == "image" && hideOnDesktop != true && defined(asset) && asset->metadata.dimensions.aspectRatio > 1][0] {
+    "url": asset->url,
+    "lqip": asset->metadata.lqip,
+    "aspectRatio": asset->metadata.dimensions.aspectRatio,
+    "dimensions": asset->metadata.dimensions,
+    hotspot,
+    crop
+  },
   "coverImage": coalesce(coverImage.asset->url, carouselMedia[_type == "image"][0].asset->url, carouselMedia[defined(asset)][0].asset->url, carouselMedia[_type == "carouselVideo"][0].poster.asset->url),
   "coverImageLqip": coalesce(coverImage.asset->metadata.lqip, carouselMedia[_type == "image"][0].asset->metadata.lqip, carouselMedia[defined(asset)][0].asset->metadata.lqip),
   "coverImageAspectRatio": coalesce(coverImage.asset->metadata.dimensions.aspectRatio, carouselMedia[_type == "image"][0].asset->metadata.dimensions.aspectRatio, carouselMedia[defined(asset)][0].asset->metadata.dimensions.aspectRatio),
@@ -1048,10 +1056,42 @@ export const getProjectBySlug = cache(async <T = Record<string, unknown>>(slug: 
 });
 
 export const getAllProjectsSummary = cache(async <T = unknown[]>(): Promise<T> => {
-  return sanityFetch<T>({
-    query: getAllProjectsSummaryQuery,
-    tags: ['project'],
-  }).catch(() => [] as unknown as T);
+  try {
+    const items = await sanityFetch<Array<Record<string, unknown>>>({
+      query: getAllProjectsSummaryQuery,
+      tags: ['project'],
+    });
+    if (!Array.isArray(items)) return [] as unknown as T;
+
+    const mapped = items.map((item) => {
+      const landscape = item.carouselLandscapeImage as
+        | {
+            url?: string;
+            lqip?: string;
+            aspectRatio?: number;
+            dimensions?: unknown;
+            hotspot?: unknown;
+            crop?: unknown;
+          }
+        | null
+        | undefined;
+      if (landscape?.url) {
+        return {
+          ...item,
+          coverImage: landscape.url,
+          coverImageLqip: landscape.lqip,
+          coverImageAspectRatio: landscape.aspectRatio,
+          coverImageDimensions: landscape.dimensions,
+          coverImageHotspot: landscape.hotspot,
+          coverImageCrop: landscape.crop,
+        };
+      }
+      return item;
+    });
+    return mapped as unknown as T;
+  } catch {
+    return [] as unknown as T;
+  }
 });
 
 export const getNewsData = cache(async <T = unknown[]>(): Promise<T> => {
@@ -1080,4 +1120,68 @@ export const getProjectCreditsData = cache(async <T = unknown[]>(): Promise<T> =
     query: getProjectCreditsQuery,
     tags: ['project'],
   }).catch(() => [] as unknown as T);
+});
+
+export const getServicesPageQuery = `
+*[_type == "servicesPage"][0] {
+  headingNo,
+  headingEn,
+  introNo,
+  introEn,
+  ctaLabelNo,
+  ctaLabelEn,
+  phases[] {
+    _key,
+    id,
+    title,
+    titleEn,
+    description,
+    descriptionEn
+  }
+}
+`;
+
+export const getImprintPageQuery = `
+*[_type == "imprintPage"][0] {
+  pageTitleNo,
+  pageTitleEn,
+  privacyHeadingNo,
+  privacyHeadingEn,
+  privacyIntroNo,
+  privacyIntroEn,
+  enquiriesHeadingNo,
+  enquiriesHeadingEn,
+  enquiriesBodyNo,
+  enquiriesBodyEn,
+  analyticsHeadingNo,
+  analyticsHeadingEn,
+  analyticsBodyNo,
+  analyticsBodyEn,
+  copyrightHeadingNo,
+  copyrightHeadingEn,
+  copyrightBodyNo,
+  copyrightBodyEn,
+  copyrightNoteNo,
+  copyrightNoteEn,
+  websiteHeadingNo,
+  websiteHeadingEn,
+  websiteCreditNo,
+  websiteCreditEn,
+  imprintHeadingNo,
+  imprintHeadingEn
+}
+`;
+
+export const getServicesPageData = cache(async <T = Record<string, unknown>>(): Promise<T | null> => {
+  return sanityFetch<T | null>({
+    query: getServicesPageQuery,
+    tags: ['servicesPage'],
+  }).catch(() => null);
+});
+
+export const getImprintPageData = cache(async <T = Record<string, unknown>>(): Promise<T | null> => {
+  return sanityFetch<T | null>({
+    query: getImprintPageQuery,
+    tags: ['imprintPage'],
+  }).catch(() => null);
 });

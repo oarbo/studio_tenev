@@ -100,7 +100,7 @@ export default function ProjectMobileColumns({
   };
 
   return (
-    <div className="md:hidden relative w-full h-[100dvh] bg-white">
+    <div className="md:landscape:hidden xl:hidden relative w-full h-[100dvh] bg-white">
       <div
         onTouchStart={cancelNudge}
         onPointerDown={cancelNudge}

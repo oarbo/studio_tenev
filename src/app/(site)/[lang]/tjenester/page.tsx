@@ -2,8 +2,9 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Layout from '@/components/Layout';
-import TjenesterContent from '@/components/TjenesterContent';
+import TjenesterContent, { type ServicesPageData } from '@/components/TjenesterContent';
 import { SERVICE_PHASES } from '@/data/servicePhases';
+import { getServicesPageData } from '@/sanity/client';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
 import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
 
@@ -42,8 +43,20 @@ export default async function TjenesterPage({
 
   const isEn = lang === 'en';
   const pagePath = localizePath('/tjenester', lang);
+  const servicesData = await getServicesPageData<ServicesPageData>();
 
-  // Strukturert data som matcher de 10 synlige arkitekttjenestene på siden 1-til-1 (ingen skjult FAQPage)
+  const catalogPhases =
+    servicesData?.phases && servicesData.phases.length > 0
+      ? servicesData.phases.map((p) => ({
+          name: isEn ? p.titleEn || p.title || '' : p.title || '',
+          description: (isEn ? p.descriptionEn || p.description || '' : p.description || '').split('\n\n')[0],
+        }))
+      : SERVICE_PHASES.map((phase) => ({
+          name: isEn ? phase.titleEn : phase.title,
+          description: (isEn ? phase.descriptionEn : phase.description).split('\n\n')[0],
+        }));
+
+  // Strukturert data som matcher synlige arkitekttjenester på siden 1-til-1 (ingen skjult FAQPage)
   const servicesJsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -62,13 +75,13 @@ export default async function TjenesterPage({
           : ['Bergen', 'Vestland', 'Norge'],
         hasOfferCatalog: {
           '@type': 'OfferCatalog',
-          name: isEn ? 'Architectural Design Phases (01–10)' : 'Arkitekturfaser (01–10)',
-          itemListElement: SERVICE_PHASES.map((phase) => ({
+          name: isEn ? 'Architectural Design Phases' : 'Arkitekturfaser',
+          itemListElement: catalogPhases.map((phase) => ({
             '@type': 'Offer',
             itemOffered: {
               '@type': 'Service',
-              name: isEn ? phase.titleEn : phase.title,
-              description: (isEn ? phase.descriptionEn : phase.description).split('\n\n')[0],
+              name: phase.name,
+              description: phase.description,
             },
           })),
         },
@@ -85,7 +98,7 @@ export default async function TjenesterPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(servicesJsonLd) }}
       />
-      <TjenesterContent />
+      <TjenesterContent data={servicesData} />
     </Layout>
   );
 }

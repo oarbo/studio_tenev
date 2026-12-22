@@ -36,7 +36,7 @@ export default function MoreProjectsSection({
             {t('relatedProjects')}
           </h2>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-x-fm-1 gap-y-8">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-x-[calc(var(--fm-1)+0.5rem)] md:gap-x-[calc(var(--fm-1)+0.75rem)] xl:gap-x-[calc(var(--fm-1)+0.9vw)] gap-y-8">
             {projects.map((p, index) => {
               const title = locale === 'en' && p.titleEn ? p.titleEn : p.title;
               const visibilityClass = index >= 4 ? 'flex md:hidden xl:flex' : 'flex';
@@ -48,7 +48,7 @@ export default function MoreProjectsSection({
                   prefetch={true}
                   className={`${visibilityClass} flex-col gap-2 group`}
                 >
-                  <div className="relative w-full aspect-4/3 bg-gray-100 overflow-hidden">
+                  <div className="relative w-full aspect-4/3 bg-transparent overflow-hidden">
                     {p.coverImage ? (
                       <SanityImage
                         src={p.coverImage}
@@ -60,10 +60,10 @@ export default function MoreProjectsSection({
                         sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 16vw"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gray-100" />
+                      <div className="w-full h-full bg-transparent" />
                     )}
                   </div>
-                  <div className="text-[1.125rem] md:text-[1rem] leading-tight text-black group-hover:opacity-70 transition-opacity duration-150">
+                  <div className="text-[calc(0.8125rem+1px)] sm:text-[calc(0.875rem+1px)] md:text-[0.875rem] xl:text-[0.8125rem] leading-tight text-black group-hover:opacity-70 transition-opacity duration-150">
                     {renderTypography(title, locale === 'en' ? 'en-GB' : 'nb')}
                   </div>
                 </Link>

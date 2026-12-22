@@ -139,7 +139,7 @@ export default async function NewsPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(newsJsonLd) }}
       />
-      <div className="w-full flex flex-col mb-[calc(7*var(--fm))] md:mb-42 pt-content-top">
+      <div className="w-full flex flex-col mb-mobile-module-gap md:landscape:mb-42 xl:mb-42 pt-content-top">
         <h1 className="sr-only">
           {isEn
             ? 'News — Awards, Publications & Updates from Studio Tenev'

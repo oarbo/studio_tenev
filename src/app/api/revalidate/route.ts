@@ -118,13 +118,23 @@ export async function POST(request: NextRequest) {
       revalidatedTags.push('landingPage');
       revalidatePath('/');
       revalidatePath('/en');
+    } else if (docType === 'servicesPage') {
+      revalidateTag('servicesPage', 'max');
+      revalidatedTags.push('servicesPage');
+      revalidatePath('/tjenester');
+      revalidatePath('/en/services');
+    } else if (docType === 'imprintPage') {
+      revalidateTag('imprintPage', 'max');
+      revalidatedTags.push('imprintPage');
+      revalidatePath('/imprint-and-privacy-policy');
+      revalidatePath('/en/imprint-and-privacy-policy');
     } else if (docType === 'siteSettings') {
       revalidateTag('siteSettings', 'max');
       revalidatedTags.push('siteSettings');
       revalidatePath('/', 'layout');
     } else {
       // Fallback: revalider alle hoved-tags dersom payload mangler _type
-      for (const tag of ['siteSettings', 'landingPage', 'studio', 'project', 'news']) {
+      for (const tag of ['siteSettings', 'imprintPage', 'landingPage', 'studio', 'servicesPage', 'project', 'news']) {
         revalidateTag(tag, 'max');
         revalidatedTags.push(tag);
       }

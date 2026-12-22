@@ -138,7 +138,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
   };
 
   return (
-    <div className="w-full flex flex-col mb-[calc(7*var(--fm))] md:mb-42">
+    <div className="w-full flex flex-col mb-mobile-module-gap md:landscape:mb-42 xl:mb-42">
       {contentBlocks.length > 0 ? (
         <div className="px-side-padding pt-content-top">
           {!firstBlockHasHeading && (
@@ -238,7 +238,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                   >
                     <div className="text-measure group">
                       <div
-                        className="relative w-full bg-gray-100"
+                        className="relative w-full bg-transparent"
                         style={{ aspectRatio: block.imageAspectRatio || 1.33 }}
                       >
                         <SanityImage
@@ -275,7 +275,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                     className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
                   >
                     <div className="text-measure group">
-                      <div className="relative w-full bg-gray-100 aspect-video">
+                      <div className="relative w-full bg-transparent aspect-video">
                         <video
                           src={block.videoUrl}
                           width={1280}

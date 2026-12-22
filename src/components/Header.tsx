@@ -446,7 +446,7 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
                 closeCategoryMenuImmediately();
               }
             }}
-            className={`work-cat-dock absolute left-1/2 -translate-x-1/2 hidden xl:grid place-items-center text-[1.33rem] font-normal leading-tight text-black ${
+            className={`work-cat-dock absolute left-1/2 -translate-x-1/2 hidden xl:grid md:landscape:grid place-items-center text-[1.33rem] font-normal leading-tight text-black ${
               isCategoryMenuOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -467,7 +467,10 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
                 }
                 tabIndex={isCategoryMenuOpen ? -1 : 0}
                 onFocus={openCategoryMenu}
-                onClick={openCategoryMenu}
+                onClick={() => {
+                  if (isCategoryMenuOpen) closeCategoryMenuImmediately();
+                  else openCategoryMenu();
+                }}
                 className="work-cat-rest-btn relative cursor-pointer p-0 m-0 leading-tight bg-transparent border-0 font-normal text-black whitespace-nowrap"
               >
                 {renderCategoryLabel(activeCategoryObj)}

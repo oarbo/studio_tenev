@@ -183,10 +183,13 @@ function ProjectCarouselInner({
       emblaApi.reInit({ startIndex: resolvedStartIndex });
       prevCardPositions.current = captureCardPositions();
 
-      // Samme sideveis «shuffle»-inngang når man returnerer fra en prosjektside på desktop
-      if (
+      // Samme sideveis «shuffle»-inngang når man returnerer fra en prosjektside på desktop eller liggende iPad
+      const isDesktopOrLandscapeTablet =
         typeof window !== 'undefined' &&
-        window.innerWidth >= 1280 &&
+        (window.innerWidth >= 1280 ||
+          (window.innerWidth >= 768 && window.innerWidth > window.innerHeight));
+      if (
+        isDesktopOrLandscapeTablet &&
         !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
         window.sessionStorage.getItem('st_returning_from_project') === '1'
       ) {
@@ -753,10 +756,15 @@ function ProjectCarouselInner({
                           return;
                         }
 
-                        // Kun hvis karusellen står i ro, bla-låsen er av og pekeren er et kryss (+) over det sentrerte bildet,
-                        // tillates navigasjon inn på prosjektsiden.
+                        // På touch-enheter skal trykk på et bilde alltid gå rett til prosjektet (ikke blokkeres av mus-hover-rolle)
+                        const isCoarsePointer =
+                          typeof window !== 'undefined' &&
+                          window.matchMedia?.('(pointer: coarse)').matches;
                         const activeRole = browseLockRef.current?.direction ?? hoveredRole;
-                        if (isScrollingRef.current || browseLockRef.current || activeRole !== 'center') {
+                        if (
+                          !isCoarsePointer &&
+                          (isScrollingRef.current || browseLockRef.current || activeRole !== 'center')
+                        ) {
                           e.preventDefault();
                           e.stopPropagation();
 
@@ -774,7 +782,7 @@ function ProjectCarouselInner({
                       draggable={false}
                     >
                       <div
-                        className={`relative w-full overflow-hidden bg-gray-50 carousel-image-container ${cursorClass}`}
+                        className={`relative w-full overflow-hidden bg-transparent carousel-image-container ${cursorClass}`}
                         style={{ height: 'var(--carousel-h)' }}
                       >
                         {imgUrl && (

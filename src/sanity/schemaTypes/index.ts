@@ -6,7 +6,19 @@ import siteSettings from './siteSettings';
 import landingPage from './landingPage';
 import { seoType } from './seoType';
 import { projectOrderType } from './projectOrder';
+import { servicesPageType } from './servicesPage';
+import { imprintPageType } from './imprintPage';
 
 export const schema: { types: SchemaTypeDefinition[] } = {
-  types: [seoType, landingPage, projectType, newsType, studio, siteSettings, projectOrderType],
+  types: [
+    seoType,
+    landingPage,
+    projectType,
+    newsType,
+    studio,
+    servicesPageType,
+    siteSettings,
+    imprintPageType,
+    projectOrderType,
+  ],
 };

@@ -514,7 +514,7 @@ export default function ProjectList({
                           item.mobileCoverImage?.url && item.mobileCoverImage.url !== item.coverImage ? (
                             <>
                               <div
-                                className="md:hidden relative w-full overflow-hidden bg-gray-50"
+                                className="md:hidden relative w-full overflow-hidden bg-transparent"
                                 style={{ aspectRatio: item.mobileCoverImage.aspectRatio || 0.75 }}
                               >
                                 <SanityImage
@@ -528,7 +528,7 @@ export default function ProjectList({
                                 />
                               </div>
                               <div
-                                className="hidden md:block relative w-full overflow-hidden bg-gray-50"
+                                className="hidden md:block relative w-full overflow-hidden bg-transparent"
                                 style={{ aspectRatio: item.coverImageAspectRatio || 1.33 }}
                               >
                                 <SanityImage
@@ -544,7 +544,7 @@ export default function ProjectList({
                             </>
                           ) : (
                             <div
-                              className="relative w-full overflow-hidden bg-gray-50"
+                              className="relative w-full overflow-hidden bg-transparent"
                               style={{ aspectRatio: item.coverImageAspectRatio || 1.33 }}
                             >
                               <SanityImage

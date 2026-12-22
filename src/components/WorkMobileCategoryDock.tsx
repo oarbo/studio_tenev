@@ -49,6 +49,21 @@ export default function WorkMobileCategoryDock() {
     };
   }, [isOpen]);
 
+  // Lukk automatisk ved scroll på 100px opp eller ned
+  useEffect(() => {
+    if (!isOpen) return;
+    const startY = window.scrollY;
+
+    const handleScroll = () => {
+      if (Math.abs(window.scrollY - startY) >= 100) {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isOpen]);
+
   const handleSelect = (key: WorkCategory) => {
     const changed = key !== activeCategory;
     setCategory(key);
@@ -59,7 +74,19 @@ export default function WorkMobileCategoryDock() {
   };
 
   return (
-    <div className="md:hidden sticky bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.75rem))] z-30 w-full h-12 flex justify-center items-center pointer-events-none px-side-padding mt-4">
+    <div className="md:landscape:hidden xl:hidden sticky bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.75rem))] z-30 w-full h-12 flex justify-center items-center pointer-events-none px-side-padding mt-4">
+      {/* Ren hvit bunnstripe som fader synkront med kategorimenyen */}
+      <div
+        aria-hidden="true"
+        className="fixed bottom-0 left-0 right-0 -z-10 pointer-events-none bg-white"
+        style={{
+          height: 'calc(4.25rem + env(safe-area-inset-bottom))',
+          opacity: isOpen ? 1 : 0,
+          transitionProperty: 'opacity',
+          transitionDuration: '150ms',
+          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      />
       <div
         ref={dockRef}
         className="relative grid place-items-center pointer-events-none"
@@ -76,7 +103,7 @@ export default function WorkMobileCategoryDock() {
           }
           tabIndex={isOpen ? -1 : 0}
           onClick={() => setIsOpen(true)}
-          className={`col-start-1 row-start-1 cursor-pointer bg-transparent border-0 px-2 py-1 text-[1rem] leading-tight font-normal text-black whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+          className={`col-start-1 row-start-1 cursor-pointer bg-transparent border-0 px-2 py-1 text-[1rem] md:text-[1.2rem] leading-tight font-normal text-black whitespace-nowrap transition-opacity duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             isOpen
               ? 'opacity-0 pointer-events-none'
               : 'opacity-100 pointer-events-auto'
@@ -90,7 +117,7 @@ export default function WorkMobileCategoryDock() {
           id="mobile-work-category-menu"
           aria-label={locale === 'en' ? 'Categories' : 'Kategorier'}
           aria-hidden={!isOpen}
-          className={`col-start-1 row-start-1 flex flex-wrap justify-center items-center gap-x-3.5 gap-y-1.5 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+          className={`col-start-1 row-start-1 flex flex-wrap justify-center items-center gap-x-3.5 gap-y-1.5 transition-opacity duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
             isOpen
               ? 'opacity-100 pointer-events-auto'
               : 'opacity-0 pointer-events-none'
@@ -105,7 +132,7 @@ export default function WorkMobileCategoryDock() {
                 tabIndex={isOpen ? 0 : -1}
                 aria-current={isActive ? 'true' : undefined}
                 onClick={() => handleSelect(cat.key)}
-                className={`cursor-pointer bg-transparent border-0 p-0 text-[1rem] leading-tight font-normal text-black whitespace-nowrap ${
+                className={`cursor-pointer bg-transparent border-0 p-0 text-[1rem] md:text-[1.2rem] leading-tight font-normal text-black whitespace-nowrap ${
                   isActive ? 'underline underline-offset-4 decoration-1' : ''
                 }`}
               >

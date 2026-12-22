@@ -398,7 +398,7 @@ article p,
 
 @media (max-width: 767.98px) {
   .pt-content-top {
-    padding-top: 0;
+    padding-top: 4.25rem;
   }
 }
 
@@ -429,6 +429,21 @@ article p,
 .cursor-carousel-next-white,
 .cursor-carousel-next-white * {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpolyline points='18 12 30 24 18 36' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E") 24 24, pointer !important;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .cursor-carousel-prev,
+  .cursor-carousel-prev *,
+  .cursor-carousel-center,
+  .cursor-carousel-center *,
+  .cursor-carousel-next,
+  .cursor-carousel-next *,
+  .cursor-carousel-prev-white,
+  .cursor-carousel-prev-white *,
+  .cursor-carousel-next-white,
+  .cursor-carousel-next-white * {
+    cursor: auto !important;
+  }
 }
 
 /* Sørg for at bildetekst under karusell forblir lesbar og har normal tekstpeker */
@@ -470,7 +485,7 @@ article p,
    under karusellen slik at kun tabelloverskriften med kategoriene
    (Name, Type, Size, Year, Status) vises i bunnen av skjermen.
    ------------------------------------------------------- */
-@media (min-width: 1280px) {
+@media (min-width: 1280px), (min-width: 768px) and (orientation: landscape) {
   .carousel-hero-container {
     --carousel-space: clamp(4.5rem, 12vh, 8rem);
     --carousel-space: clamp(4.5rem, 12dvh, 8rem);
@@ -501,7 +516,7 @@ article p,
   --slide-item-w: 100%;
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 1280px), (min-width: 768px) and (orientation: landscape) {
   .embla__slide {
     --slide-w: var(--slide-w-desktop, 100%);
   }
@@ -517,7 +532,7 @@ article p,
    Bildene beskjæres (object-fit: cover) for å passe formen likt,
    og kan klikkes på for full visning med zoom i lightbox.
    ------------------------------------------------------- */
-@media (max-width: 1279.98px) {
+@media (max-width: 767.98px), (max-width: 1279.98px) and (orientation: portrait) {
   .carousel-hero-container {
     --carousel-space: clamp(3.5rem, 9vh, 5.5rem);
     --carousel-space: clamp(3.5rem, 9dvh, 5.5rem);
@@ -750,7 +765,7 @@ article p,
    dette mellomrommet uten å ta opp plass fra luften.
    Listen / metadata starter under 100dvh og vises først ved scroll / Pil ned.
    ------------------------------------------------------- */
-@media (min-width: 1280px) {
+@media (min-width: 1280px), (min-width: 768px) and (orientation: landscape) {
   :root {
     --work-carousel-space: clamp(3.9rem, 9.2vh, 5.5rem);
     --work-carousel-space: clamp(3.9rem, 9.2dvh, 5.5rem);
@@ -866,7 +881,7 @@ article p,
   }
 }
 
-@media (max-width: 1279.98px) {
+@media (max-width: 767.98px), (max-width: 1279.98px) and (orientation: portrait) {
   .carousel-hero-container.work-carousel-hero.carousel-tablet-view {
     --work-carousel-space: clamp(8.5rem, 15vh, 11rem);
     --work-carousel-space: clamp(8.5rem, 15dvh, 11rem);

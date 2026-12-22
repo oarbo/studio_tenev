@@ -158,7 +158,7 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
                   item.mobileImage?.url && item.mobileImage.url !== item.image.url ? (
                     <>
                       <div
-                        className="md:hidden relative w-full overflow-hidden bg-gray-50"
+                        className="md:hidden relative w-full overflow-hidden bg-transparent"
                         style={{ aspectRatio: item.mobileImage.aspectRatio || 0.75 }}
                       >
                         <SanityImage
@@ -175,7 +175,7 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
                         />
                       </div>
                       <div
-                        className="hidden md:block relative w-full overflow-hidden bg-gray-50"
+                        className="hidden md:block relative w-full overflow-hidden bg-transparent"
                         style={{ aspectRatio }}
                       >
                         <SanityImage
@@ -193,7 +193,7 @@ export default function HomeGrid({ items }: { items: GridItemRef[] }) {
                       </div>
                     </>
                   ) : (
-                    <div className="relative w-full overflow-hidden bg-gray-50" style={{ aspectRatio }}>
+                    <div className="relative w-full overflow-hidden bg-transparent" style={{ aspectRatio }}>
                       <SanityImage
                         src={item.image.url}
                         alt={altText}

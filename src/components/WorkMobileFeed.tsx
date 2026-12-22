@@ -67,7 +67,7 @@ export default function WorkMobileFeed({ items }: WorkMobileFeedProps) {
                 className="block w-full focus:outline-none cursor-pointer"
               >
                 <div
-                  className="relative w-full overflow-hidden bg-gray-50"
+                  className="relative w-full overflow-hidden bg-transparent"
                   style={{ aspectRatio }}
                 >
                   <SanityImage

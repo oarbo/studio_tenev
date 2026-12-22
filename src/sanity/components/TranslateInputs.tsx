@@ -53,7 +53,11 @@ function useSanityTranslation(
 
   const currentFieldName = String(path[path.length - 1]);
   const isEn = currentFieldName.endsWith('En');
-  const counterpartName = isEn ? currentFieldName.slice(0, -2) : `${currentFieldName}En`;
+  const baseName = isEn
+    ? currentFieldName.slice(0, -2)
+    : currentFieldName.endsWith('No')
+      ? currentFieldName.slice(0, -2)
+      : currentFieldName;
 
   const fromLang = isEn ? 'no' : 'en';
   const toLang = isEn ? 'en-GB' : 'no';
@@ -62,8 +66,12 @@ function useSanityTranslation(
     ? 'Fyll ut det norske feltet først'
     : 'Fyll ut det engelske feltet først';
 
-  const sourcePath = path.slice(0, -1).concat(counterpartName);
-  const sourceValue = useFormValue(sourcePath);
+  const parentPath = path.slice(0, -1);
+  const primarySourceValue = useFormValue(parentPath.concat(isEn ? baseName : `${baseName}En`));
+  const noSuffixSourceValue = useFormValue(parentPath.concat(`${baseName}No`));
+  const sourceValue = isEn
+    ? (noSuffixSourceValue !== undefined ? noSuffixSourceValue : primarySourceValue)
+    : primarySourceValue;
 
   const handleTranslate = useCallback(async () => {
     const textToTranslate = extractSourceText(sourceValue);

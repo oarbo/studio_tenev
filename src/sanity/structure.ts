@@ -55,6 +55,10 @@ export const structure: StructureResolver = (S) =>
         .title('Site Settings')
         .icon(SettingsGearIcon)
         .child(S.editor().schemaType('siteSettings').documentId('siteSettings')),
+      S.listItem()
+        .id('imprintPage')
+        .title('Imprint & Privacy')
+        .child(S.editor().schemaType('imprintPage').documentId('imprintPage')),
       S.divider(),
       S.listItem()
         .id('landingPage')
@@ -79,17 +83,22 @@ export const structure: StructureResolver = (S) =>
         .title('Studio')
         .child(S.editor().schemaType('studio').documentId('studio')),
       S.listItem()
+        .id('servicesPage')
+        .title('Services')
+        .child(S.editor().schemaType('servicesPage').documentId('servicesPage')),
+      S.listItem()
         .id('news')
         .title('News')
         .schemaType('news')
         .child(
           S.documentTypeList('news')
             .title('News')
+            .apiVersion('2025-02-19')
             .filter('_type == "news" && trashed != true')
         ),
       ...S.documentTypeListItems().filter(
         (listItem) =>
-          !['siteSettings', 'landingPage', 'project', 'projectOrder', 'studio', 'news'].includes(
+          !['siteSettings', 'imprintPage', 'landingPage', 'project', 'projectOrder', 'studio', 'servicesPage', 'news'].includes(
             listItem.getId() as string
           )
       ),
@@ -102,6 +111,7 @@ export const structure: StructureResolver = (S) =>
           S.documentList()
             .id('trashList')
             .title('Papirkurv')
+            .apiVersion('2025-02-19')
             .filter('(_type == "project" || _type == "news") && trashed == true')
             .defaultOrdering([{ field: 'trashedAt', direction: 'desc' }])
             .canHandleIntent((intent) => intent !== 'create')

@@ -2,8 +2,8 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Layout from '@/components/Layout';
-import { getSiteSettings, getProjectCreditsData } from '@/sanity/client';
-import ImprintContent, { ProjectCreditItem } from '@/components/ImprintContent';
+import { getSiteSettings, getProjectCreditsData, getImprintPageData } from '@/sanity/client';
+import ImprintContent, { ProjectCreditItem, type ImprintPageData } from '@/components/ImprintContent';
 import { isValidLocale, localizePath } from '@/i18n/routing';
 import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
 
@@ -41,9 +41,10 @@ export default async function ImprintAndPrivacyPolicyPage({
   }
 
   const isEn = lang === 'en';
-  const [siteSettings, credits] = await Promise.all([
+  const [siteSettings, credits, imprintData] = await Promise.all([
     getSiteSettings(),
     getProjectCreditsData<ProjectCreditItem[]>(),
+    getImprintPageData<ImprintPageData>(),
   ]);
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(lang, [
@@ -65,6 +66,7 @@ export default async function ImprintAndPrivacyPolicyPage({
         orgNumber={siteSettings?.orgNumber}
         contactEmail={siteSettings?.contactEmail}
         credits={credits}
+        pageData={imprintData}
       />
     </Layout>
   );
