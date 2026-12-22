@@ -33,10 +33,24 @@ interface SanityFetchOptions {
 }
 
 const isDev = process.env.NODE_ENV === 'development';
+export const isPreviewSite =
+  process.env.SANITY_PREVIEW_DRAFTS === 'true' && Boolean(process.env.SANITY_API_READ_TOKEN);
+
+const previewClient = isPreviewSite
+  ? createClient({
+      projectId,
+      dataset,
+      apiVersion,
+      useCdn: false,
+      perspective: 'drafts',
+      token: process.env.SANITY_API_READ_TOKEN,
+    })
+  : null;
 
 /**
  * Sentralisert Sanity-henting med Next.js cache-tags for on-demand revalidation via /api/revalidate.
  * I lokal utvikling (dev) hentes data alltid ferskt uten CDN/Next-cache slik at publiseringer i Sanity synes umiddelbart.
+ * På egen testside (SANITY_PREVIEW_DRAFTS=true) hentes ferske utkast (drafts) umiddelbart uten deploy.
  */
 export async function sanityFetch<T>({
   query,
@@ -45,6 +59,13 @@ export async function sanityFetch<T>({
   revalidate = 3600,
   useCdn = true,
 }: SanityFetchOptions): Promise<T> {
+  if (previewClient) {
+    const raw = await previewClient.fetch<T>(query, params, {
+      cache: 'no-store',
+    });
+    return applySanityCropsRecursive(raw);
+  }
+
   if (isDev) {
     const raw = await noCdnClient.fetch<T>(query, params, {
       cache: 'no-store',

@@ -17,6 +17,7 @@ import {
   resolveTrashDocumentActions,
   resolveTrashDocumentBadges,
 } from './src/sanity/actions/trashActions'
+import {resolvePreviewDocumentActions} from './src/sanity/actions/openTestSiteAction'
 
 export default defineConfig({
   basePath: '/admin',
@@ -25,7 +26,8 @@ export default defineConfig({
   // Add and edit the content schema in the './sanity/schemaTypes' folder
   schema,
   document: {
-    actions: resolveTrashDocumentActions,
+    actions: (prev, context) =>
+      resolvePreviewDocumentActions(resolveTrashDocumentActions(prev, context), context),
     badges: resolveTrashDocumentBadges,
   },
   form: {

@@ -10,7 +10,7 @@ import {
   getHtmlLang,
   buildLanguageAlternates,
 } from '@/i18n/routing';
-import { getSiteSettings } from '@/sanity/client';
+import { getSiteSettings, isPreviewSite } from '@/sanity/client';
 import { withSanityImageParams } from '@/utils/sanityImage';
 
 export const revalidate = 3600;
@@ -70,16 +70,25 @@ export async function generateMetadata({
     description,
     authors: [{ name: 'Daniel Tenev', url: SITE_URL }],
     creator: 'Studio Tenev',
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        'max-image-preview': 'large',
-        'max-snippet': -1,
-      },
-    },
+    robots: isPreviewSite
+      ? {
+          index: false,
+          follow: false,
+          googleBot: {
+            index: false,
+            follow: false,
+          },
+        }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            'max-image-preview': 'large',
+            'max-snippet': -1,
+          },
+        },
     alternates: buildLanguageAlternates('/', locale),
     formatDetection: {
       telephone: false,
