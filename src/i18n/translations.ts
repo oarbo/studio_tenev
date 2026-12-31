@@ -20,6 +20,7 @@ export interface Translations {
   year: string;
   status: string;
   location: string;
+  role: string;
   client: string;
   contractor: string;
   photographer: string;
@@ -74,6 +75,7 @@ export const translations: Record<Locale, Translations> = {
     year: 'År',
     status: 'Status',
     location: 'Sted',
+    role: 'Rolle / Leveranse',
     client: 'Oppdragsgiver',
     contractor: 'Entreprenør',
     photographer: 'Fotograf',
@@ -122,6 +124,7 @@ export const translations: Record<Locale, Translations> = {
     year: 'Year',
     status: 'Status',
     location: 'Location',
+    role: 'Role / Scope',
     client: 'Client',
     contractor: 'Contractor',
     photographer: 'Photographer',

@@ -9,16 +9,37 @@ interface ProjectMobileColumnsProps {
   footer: React.ReactNode;
 }
 
-const SWIPE_NUDGE_STORAGE_KEY = 'st_project_swipe_nudge_seen';
+const SWIPE_NUDGE_STORAGE_KEY = 'st_project_swipe_nudge_seen_at';
+const NUDGE_RESET_MS = 24 * 60 * 60 * 1000; // 24 timer
+const NUDGE_INITIAL_DELAY_MS = 1100; // 1.1s pause før nudge (gir bildet tid til å sette seg)
+
+function hasSeenNudgeRecently(key: string): boolean {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return false;
+    const timestamp = Number(raw);
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return false;
+    return Date.now() - timestamp < NUDGE_RESET_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markNudgeSeen(key: string): void {
+  try {
+    window.localStorage.setItem(key, String(Date.now()));
+  } catch {
+    // ignorer lagringsfeil
+  }
+}
 
 /**
  * 2- eller 3-kolonners mobilvisning med horisontal scroll-snap og uavhengig
  * vertikal scrolling i hver kolonne (desktop >= 768px berøres ikke).
  *
- * - Ingen synlig indikator: aller første gang brukeren åpner et prosjekt (lagret i localStorage)
- *   gis en dynamisk «nudge» mot venstre som antyder horisontal sveiping.
- * - Spilles ikke på nytt ved vanlig reload eller navigering til andre prosjekter,
- *   kun etter sletting av nettstedsdata (hard reset).
+ * - Ingen synlig indikator: første gang brukeren åpner et prosjekt (resettes etter 24 timer)
+ *   gis en rolig «nudge» mot venstre som antyder horisontal sveiping.
+ * - Tidsstempel lagres først når animasjonen faktisk starter og elementet er synlig.
  */
 export default function ProjectMobileColumns({
   col1,
@@ -29,6 +50,7 @@ export default function ProjectMobileColumns({
   const [nudgeX, setNudgeX] = useState(0);
   const [nudgeTransition, setNudgeTransition] = useState<string>('none');
   const cancelledRef = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const columns: { key: string; node: React.ReactNode }[] = [
     { key: 'media', node: col1 },
@@ -40,27 +62,24 @@ export default function ProjectMobileColumns({
 
   useEffect(() => {
     if (!hasMultipleColumns || typeof window === 'undefined') return;
-
-    try {
-      if (window.localStorage.getItem(SWIPE_NUDGE_STORAGE_KEY) === '1') {
-        return;
-      }
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        window.localStorage.setItem(SWIPE_NUDGE_STORAGE_KEY, '1');
-        return;
-      }
-      window.localStorage.setItem(SWIPE_NUDGE_STORAGE_KEY, '1');
-    } catch {
+    if (hasSeenNudgeRecently(SWIPE_NUDGE_STORAGE_KEY)) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      markNudgeSeen(SWIPE_NUDGE_STORAGE_KEY);
       return;
     }
 
     cancelledRef.current = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
 
-    // 1. Vent kort til siden og hero-bildet har satt seg, gi en rolig nudge mot venstre
+    // 1. Vent til siden og hero-bildet har satt seg, gi deretter en rolig nudge mot venstre
     timers.push(
       setTimeout(() => {
         if (cancelledRef.current) return;
+        const el = containerRef.current;
+        // Hopp over hvis mobilkolonnene er skjult (f.eks. på desktop eller liggende nettbrett)
+        if (!el || el.offsetParent === null) return;
+
+        markNudgeSeen(SWIPE_NUDGE_STORAGE_KEY);
         setNudgeTransition('transform 460ms cubic-bezier(0.22, 1, 0.36, 1)');
         setNudgeX(-36);
 
@@ -81,7 +100,7 @@ export default function ProjectMobileColumns({
             );
           }, 620)
         );
-      }, 600)
+      }, NUDGE_INITIAL_DELAY_MS)
     );
 
     return () => {
@@ -100,7 +119,10 @@ export default function ProjectMobileColumns({
   };
 
   return (
-    <div className="md:landscape:hidden xl:hidden relative w-full h-[100dvh] bg-white">
+    <div
+      ref={containerRef}
+      className="md:landscape:hidden xl:hidden relative w-full h-[100dvh] bg-white"
+    >
       <div
         onTouchStart={cancelNudge}
         onPointerDown={cancelNudge}

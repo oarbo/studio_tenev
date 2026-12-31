@@ -80,6 +80,14 @@ export default function TjenesterContent({ data }: { data?: ServicesPageData | n
               {introParagraphs.map((para, idx) => (
                 <p key={idx}>{renderTypography(para, lang)}</p>
               ))}
+              <p className="text-black">
+                {renderTypography(
+                  isEn
+                    ? 'Smaller projects typically begin with a site visit (01) and an informal conversation about possibilities and scope. You do not need to know which phases you require in advance – we will help define the right path forward.'
+                    : 'Mindre prosjekter starter vanligvis med befaring (01) og en uforpliktende prat om muligheter og rammer. Du trenger ikke vite hvilke faser du behøver på forhånd – vi hjelper deg å avklare riktig omfang.',
+                  lang
+                )}
+              </p>
             </div>
 
             {/* Faser */}

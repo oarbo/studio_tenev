@@ -214,6 +214,8 @@ interface ProjectData {
   contractor?: string;
   photographer?: string;
   renderingFirm?: string;
+  role?: string;
+  roleEn?: string;
   team?: string[];
   size?: { value: number; unit: string };
   seo?: {

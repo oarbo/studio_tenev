@@ -199,6 +199,7 @@ export default function Header({ projectTitle, projectTitleEn }: HeaderProps) {
     { name: t('work'), href: localePath('/work'), key: 'work' },
     { name: t('studio'), href: localePath('/studio'), key: 'studio' },
     { name: t('news'), href: localePath('/news'), key: 'news' },
+    { name: t('contact'), href: localePath('/kontakt'), key: 'contact' },
   ];
 
   const isWorkIndexPage = pathname === '/work' || pathname === '/en/work';

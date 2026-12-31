@@ -7,12 +7,20 @@ import SanityImage, { SanityHotspot } from './SanityImage';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { formatTypography } from '@/utils/typography';
 import { useWorkCategory } from '@/context/WorkCategoryContext';
+import {
+  NUDGE_INITIAL_DELAY_MS,
+  NUDGE_KEYS,
+  hasSeenNudgeRecently,
+  markNudgeSeen,
+  playCarouselNudge,
+} from '@/utils/carouselNudge';
 
 export interface ProjectCarouselItem {
   _id: string;
   title: string;
   titleEn?: string;
   slug?: string;
+  hasProjectPage?: boolean;
   category?: string;
   coverImage?: string;
   coverImageAlt?: string;
@@ -688,6 +696,53 @@ function ProjectCarouselInner({
       ? 'cursor-carousel-center'
       : 'cursor-default';
 
+  const nudgeWrapperRef = useRef<HTMLDivElement>(null);
+  const nudgeAnimRef = useRef<Animation | null>(null);
+  const nudgeCancelledRef = useRef(false);
+
+  const cancelNudge = useCallback(() => {
+    nudgeCancelledRef.current = true;
+    if (nudgeAnimRef.current) {
+      nudgeAnimRef.current.cancel();
+      nudgeAnimRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOneItem || typeof window === 'undefined') return;
+    if (window.innerWidth < 768) return;
+    if (hasSeenNudgeRecently(NUDGE_KEYS.workCarousel)) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      markNudgeSeen(NUDGE_KEYS.workCarousel);
+      return;
+    }
+
+    nudgeCancelledRef.current = false;
+    const timer = setTimeout(() => {
+      if (nudgeCancelledRef.current) return;
+      const el = containerRef.current;
+      const wrapper = nudgeWrapperRef.current;
+      if (!el || !wrapper) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      markNudgeSeen(NUDGE_KEYS.workCarousel);
+      const anim = playCarouselNudge(wrapper);
+      if (anim) {
+        nudgeAnimRef.current = anim;
+        anim.onfinish = () => {
+          nudgeAnimRef.current = null;
+        };
+      }
+    }, NUDGE_INITIAL_DELAY_MS);
+
+    return () => {
+      clearTimeout(timer);
+      nudgeAnimRef.current?.cancel();
+      nudgeAnimRef.current = null;
+    };
+  }, [isOneItem]);
+
   return (
     <div
       ref={containerRef}
@@ -706,20 +761,28 @@ function ProjectCarouselInner({
       {/* Det horisontale båndet med bildene hvor pil (<, >) og kryss (+) er aktivt */}
       <div
         ref={bandRef}
-        onPointerDown={handlePointerDown}
+        onPointerDown={(e) => {
+          cancelNudge();
+          handlePointerDown(e);
+        }}
         onPointerUp={handlePointerUp}
-        onClick={handleBandClick}
+        onClick={(e) => {
+          cancelNudge();
+          handleBandClick(e);
+        }}
         className={`relative w-full h-[var(--carousel-h)] carousel-band ${cursorClass}`}
         style={{ height: 'var(--carousel-h)' }}
       >
+        <div ref={nudgeWrapperRef} style={{ willChange: 'transform', height: 'var(--carousel-h)' }}>
         <div className="embla overflow-visible h-[var(--carousel-h)]" style={{ height: 'var(--carousel-h)' }} ref={emblaRef}>
           <div className="embla__container flex touch-pan-y items-start h-[var(--carousel-h)]" style={{ height: 'var(--carousel-h)' }}>
             {infiniteItems.map((item, index) => {
               const imgUrl = item.coverImage || item.image?.url;
               const aspectRatio = item.image?.aspectRatio || 1.4;
-              const linkHref = item.slug
-                ? localePath(`/work/${item.slug}`)
-                : localePath(`/work#project-${item._id}`);
+              const linkHref =
+                item.hasProjectPage !== false && item.slug
+                  ? localePath(`/work/${item.slug}`)
+                  : localePath(`/work#project-${item._id}`);
               const displayTitle = locale === 'en' && item.titleEn ? item.titleEn : item.title;
               const isInitialSlide = index === startIndex;
               const isSecondaryVisible =
@@ -857,6 +920,7 @@ function ProjectCarouselInner({
               );
             })}
           </div>
+        </div>
         </div>
       </div>
     </div>

@@ -226,9 +226,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
 
     const trimmedPhone = phone.trim();
     const isPhoneEmpty = !trimmedPhone || trimmedPhone === '+47' || trimmedPhone === '+';
-    if (isPhoneEmpty) {
-      errors.phone = isEn ? 'Enter a valid mobile phone number' : 'Oppgi et gyldig mobilnummer';
-    } else {
+    if (!isPhoneEmpty) {
       const digits = trimmedPhone.replace(/\D/g, '');
       if (digits.length < 8 || digits.length > 15) {
         errors.phone = isEn ? 'Enter a valid mobile phone number' : 'Oppgi et gyldig mobilnummer';
@@ -469,7 +467,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
                   : 'top-5 text-[1.125rem] md:text-[1.2rem] font-normal'
               } ${fieldErrors.phone ? 'text-red-600' : 'text-black'}`}
             >
-              {isEn ? 'Phone' : 'Telefon'}
+              {isEn ? 'Phone (optional)' : 'Telefon (valgfritt)'}
             </label>
             <input
               id="contact-phone"
@@ -514,7 +512,7 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
             rows={3}
             value={message}
             aria-invalid={Boolean(fieldErrors.message)}
-            aria-describedby={fieldErrors.message ? 'error-message' : undefined}
+            aria-describedby={fieldErrors.message ? 'error-message contact-message-hint' : 'contact-message-hint'}
             onFocus={() => {
               if (fieldErrors.message) {
                 setFieldErrors((prev) => ({ ...prev, message: undefined }));
@@ -531,8 +529,13 @@ export default function ContactForm({ onSuccess }: ContactFormProps = {}) {
             }`}
           />
         </div>
+        <p id="contact-message-hint" className="pt-1.5 text-[calc(1rem-3px)] text-black/60 leading-snug">
+          {isEn
+            ? 'Feel free to mention project type, location and rough timeline – a few lines are enough.'
+            : 'Nevn gjerne type prosjekt, sted/adresse og omtrentlig tidsplan – det holder med noen få linjer.'}
+        </p>
         {fieldErrors.message && (
-          <p id="error-message" className="absolute left-0 top-full pt-1 text-[calc(1rem-3px)] text-red-600 leading-tight pointer-events-none">
+          <p id="error-message" className="pt-1 text-[calc(1rem-3px)] text-red-600 leading-tight pointer-events-none">
             {fieldErrors.message}
           </p>
         )}

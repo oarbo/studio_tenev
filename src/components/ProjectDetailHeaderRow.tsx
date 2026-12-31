@@ -26,6 +26,8 @@ export interface ProjectDetailHeaderRowProps {
     contractor?: string;
     photographer?: string;
     renderingFirm?: string;
+    role?: string;
+    roleEn?: string;
     team?: string[] | string;
   };
 }
@@ -63,6 +65,9 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
   const contractorStr = project.contractor?.trim() || '';
   const photographerStr = project.photographer?.trim() || '';
   const renderingStr = project.renderingFirm?.trim() || '';
+  const roleStr =
+    (locale === 'en' ? project.roleEn?.trim() || project.role?.trim() : project.role?.trim()) ||
+    '';
 
   const sizeStr = project.size?.value
     ? `${project.size.value}\u00A0${(project.size.unit || 'm²').trim()}`
@@ -110,13 +115,21 @@ export default function ProjectDetailHeaderRow({ project }: ProjectDetailHeaderR
           },
         ]
       : []),
+    ...(roleStr
+      ? [
+          {
+            key: 'role',
+            label: t('role'),
+            valueNode: renderTypography(roleStr, lang),
+          },
+        ]
+      : []),
     ...(teamFormatted
       ? [
           {
             key: 'team',
             label: t('team'),
             valueNode: renderTypography(teamFormatted, lang),
-            hideOnMobile: true,
           },
         ]
       : []),

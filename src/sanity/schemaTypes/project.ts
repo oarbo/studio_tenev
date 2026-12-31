@@ -44,6 +44,11 @@ export const projectType = defineType({
       options: { columns: 2 },
     },
     {
+      name: 'roleGroup',
+      title: 'Rolle / Leveranse (Valgfritt)',
+      options: { columns: 2 },
+    },
+    {
       name: 'creditsGroup',
       title: 'Kreditering (Valgfritt)',
       description: 'Vises nederst i metadata-listen på prosjektsiden når feltene er fylt ut.',
@@ -64,7 +69,7 @@ export const projectType = defineType({
     {
       name: 'visibilityGroup',
       title: 'Synlighet på /work',
-      options: { columns: 2 },
+      options: { columns: 3 },
     },
     {
       name: 'landingMediaGroup',
@@ -309,6 +314,24 @@ export const projectType = defineType({
       group: 'content',
       of: [{ type: 'string' }],
       components: { input: ArrayTagsAutocompleteInput },
+    }),
+    defineField({
+      name: 'role',
+      title: 'Norsk',
+      placeholder: 'f.eks. Ansvarlig søker, Skisseprosjekt, Detaljprosjektering',
+      type: 'string',
+      fieldset: 'roleGroup',
+      group: 'content',
+      components: { field: BilingualField, input: TranslateStringInput },
+    }),
+    defineField({
+      name: 'roleEn',
+      title: 'Engelsk',
+      placeholder: 'e.g. Lead architect, Concept design, Detailed design',
+      type: 'string',
+      fieldset: 'roleGroup',
+      group: 'content',
+      components: { field: BilingualField, input: TranslateStringInput },
     }),
     defineField({
       name: 'team',
@@ -1382,6 +1405,14 @@ export const projectType = defineType({
     defineField({
       name: 'hideFromCarousel',
       title: 'Skjul fra karusell',
+      type: 'boolean',
+      fieldset: 'visibilityGroup',
+      group: 'overview',
+      initialValue: false,
+    }),
+    defineField({
+      name: 'hideProjectPage',
+      title: 'Skjul egen prosjektside',
       type: 'boolean',
       fieldset: 'visibilityGroup',
       group: 'overview',

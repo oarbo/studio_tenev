@@ -127,6 +127,8 @@ export const getFrontpageQuery = `
       statusEn,
       size
     },
+    "title": coalesce(overrideTitle, item->title, @->title),
+    "titleEn": coalesce(overrideTitleEn, item->titleEn, @->titleEn),
     disableLink,
     "linkTarget": linkTarget-> {
       _id,
@@ -235,7 +237,7 @@ export const getProjectsQuery = `
   "firstTextBlock": contentBlocks[_type == "textBlock" && defined(text)][0].text,
   "firstTextBlockEn": contentBlocks[_type == "textBlock" && defined(textEn)][0].textEn,
   body,
-  "hasProjectPage": defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0,
+  "hasProjectPage": hideProjectPage != true && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0),
   category,
   startYear,
   completionYear,
@@ -250,6 +252,8 @@ export const getProjectsQuery = `
   contractor,
   photographer,
   renderingFirm,
+  role,
+  roleEn,
   team,
   size,
   "coverImage": select(
@@ -389,6 +393,8 @@ export const getProjectBySlugQuery = `
   contractor,
   photographer,
   renderingFirm,
+  role,
+  roleEn,
   team,
   size,
   seo {
@@ -400,7 +406,7 @@ export const getProjectBySlugQuery = `
     "ogImageAlt": ogImage.alt,
     noIndex
   },
-  "hasProjectPage": defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0,
+  "hasProjectPage": hideProjectPage != true && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0),
   carouselMedia[] {
     _type,
     _key,
@@ -917,7 +923,7 @@ export const getSitemapDataQuery = `
   "studioUpdatedAt": *[_type == "studio"][0]._updatedAt,
   "latestNewsUpdatedAt": *[_type == "news" && trashed != true] | order(_updatedAt desc)[0]._updatedAt,
   "latestProjectUpdatedAt": *[_type == "project" && trashed != true && hideFromOverview != true] | order(_updatedAt desc)[0]._updatedAt,
-  "projects": *[_type == "project" && trashed != true && hideFromOverview != true && seo.noIndex != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0)] {
+  "projects": *[_type == "project" && trashed != true && hideFromOverview != true && hideProjectPage != true && seo.noIndex != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0 || count(contentBlocks) > 0 || count(gallery) > 0)] {
     "slug": slug.current,
     _updatedAt,
     "images": [

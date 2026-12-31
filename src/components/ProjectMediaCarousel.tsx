@@ -6,6 +6,13 @@ import SanityImage, { SanityHotspot } from './SanityImage';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { ProjectLocalizedCaption } from './ProjectLocalizedText';
 import MediaLightbox from './MediaLightbox';
+import {
+  NUDGE_INITIAL_DELAY_MS,
+  NUDGE_KEYS,
+  hasSeenNudgeRecently,
+  markNudgeSeen,
+  playCarouselNudge,
+} from '@/utils/carouselNudge';
 
 export interface ProjectMediaSlide {
   _key?: string;
@@ -505,6 +512,105 @@ function ProjectMediaCarouselInner({
     pointerStartRef.current = null;
   }, []);
 
+  const nudgeWrapperRef = useRef<HTMLDivElement>(null);
+  const nudgeAnimRef = useRef<Animation | null>(null);
+  const nudgeCancelledRef = useRef(false);
+
+  const cancelNudge = useCallback(() => {
+    nudgeCancelledRef.current = true;
+    if (nudgeAnimRef.current) {
+      nudgeAnimRef.current.cancel();
+      nudgeAnimRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (displaySlides.length <= 1 || typeof window === 'undefined') {
+      return;
+    }
+
+    const storageKey = isInline
+      ? NUDGE_KEYS.projectInlineCarousel
+      : NUDGE_KEYS.projectHeroCarousel;
+
+    if (hasSeenNudgeRecently(storageKey)) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      markNudgeSeen(storageKey);
+      return;
+    }
+
+    nudgeCancelledRef.current = false;
+    let delayTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasTriggered = false;
+
+    const clearTimer = () => {
+      if (delayTimer) {
+        clearTimeout(delayTimer);
+        delayTimer = null;
+      }
+    };
+
+    const runNudge = () => {
+      if (hasTriggered || nudgeCancelledRef.current) return;
+      const el = containerRef.current;
+      const wrapper = nudgeWrapperRef.current;
+      if (!el || !wrapper) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      if (hasSeenNudgeRecently(storageKey)) return;
+
+      hasTriggered = true;
+      markNudgeSeen(storageKey);
+      observer?.disconnect();
+
+      const anim = playCarouselNudge(wrapper);
+      if (anim) {
+        nudgeAnimRef.current = anim;
+        anim.onfinish = () => {
+          nudgeAnimRef.current = null;
+        };
+      }
+    };
+
+    const scheduleNudge = () => {
+      if (hasTriggered || nudgeCancelledRef.current || delayTimer) return;
+      delayTimer = setTimeout(() => {
+        delayTimer = null;
+        runNudge();
+      }, NUDGE_INITIAL_DELAY_MS);
+    };
+
+    let observer: IntersectionObserver | null = null;
+
+    if (isInline && typeof IntersectionObserver !== 'undefined') {
+      const target = containerRef.current;
+      if (!target) return;
+
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.2) {
+            scheduleNudge();
+          } else if (!hasTriggered) {
+            clearTimer();
+          }
+        },
+        { threshold: [0, 0.2, 0.5] }
+      );
+      observer.observe(target);
+    } else {
+      scheduleNudge();
+    }
+
+    return () => {
+      observer?.disconnect();
+      clearTimer();
+      nudgeAnimRef.current?.cancel();
+      nudgeAnimRef.current = null;
+    };
+  }, [isInline, displaySlides.length]);
+
   const scrollPrev = useCallback(() => {
     if (emblaApi) emblaApi.scrollPrev();
   }, [emblaApi]);
@@ -747,17 +853,24 @@ function ProjectMediaCarouselInner({
         }
         setCursorRole('default');
       }}
-      onPointerDown={handlePointerDown}
+      onPointerDown={(e) => {
+        cancelNudge();
+        handlePointerDown(e);
+      }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onClick={handleSlideClick}
+      onClick={(e) => {
+        cancelNudge();
+        handleSlideClick(e);
+      }}
       className={`w-full bg-white carousel-hero-container carousel-tablet-view ${
         isInline
           ? 'carousel-inline py-0'
           : 'project-detail-hero pt-20 pb-16'
       } overflow-hidden relative select-none ${cursorClass}`}
     >
+      <div ref={nudgeWrapperRef} style={{ willChange: 'transform' }}>
       <div
         className={`embla ${singleSlide ? 'overflow-hidden' : 'overflow-hidden xl:overflow-visible'} ${cursorClass}`}
         style={{ height: containerHeightCss }}
@@ -857,6 +970,7 @@ function ProjectMediaCarouselInner({
             );
           })}
         </div>
+      </div>
       </div>
       {(activeSlide?.caption || activeSlide?.captionEn) && (
         <div

@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  FieldSetMember,
   MemberField,
+  MemberFieldSet,
   ObjectInputProps,
   PatchEvent,
   set,
@@ -267,23 +269,40 @@ export default function LandingMediaOverrideInput(props: ObjectInputProps<MediaO
 
   // Render alle vanlige felt unntatt overrideImage/overrideVideo (som erstattes av den samlede opplasteren under)
   const standardMembers = members.filter(
-    (m) => m.kind === 'field' && m.name !== 'overrideImage' && m.name !== 'overrideVideo'
+    (m) =>
+      (m.kind === 'field' && m.name !== 'overrideImage' && m.name !== 'overrideVideo') ||
+      m.kind === 'fieldSet'
   );
 
   return (
     <Stack space={4}>
-      {standardMembers.map((member) =>
-        member.kind === 'field' ? (
-          <MemberField
-            key={member.key}
-            member={member}
-            renderInput={renderInput}
-            renderField={renderField}
-            renderItem={renderItem}
-            renderPreview={renderPreview}
-          />
-        ) : null
-      )}
+      {standardMembers.map((member) => {
+        if (member.kind === 'field') {
+          return (
+            <MemberField
+              key={member.key}
+              member={member}
+              renderInput={renderInput}
+              renderField={renderField}
+              renderItem={renderItem}
+              renderPreview={renderPreview}
+            />
+          );
+        }
+        if (member.kind === 'fieldSet') {
+          return (
+            <MemberFieldSet
+              key={member.key}
+              member={member as FieldSetMember}
+              renderInput={renderInput}
+              renderField={renderField}
+              renderItem={renderItem}
+              renderPreview={renderPreview}
+            />
+          );
+        }
+        return null;
+      })}
 
       {/* Kombinert bilde-/video-overstyring */}
       <Stack space={2}>

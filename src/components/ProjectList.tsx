@@ -566,6 +566,19 @@ export default function ProjectList({
                         className="md:col-span-9 xl:col-span-4 flex flex-col items-start"
                         style={{ gap: 'var(--fm-half)' }}
                       >
+                        {(item.size?.value || displayStatus) && (
+                          <div className="md:hidden text-[calc(1rem-1px)] text-black/70 tabular-nums leading-snug">
+                            {[
+                              item.size?.value
+                                ? `${item.size.value}\u00A0${(item.size.unit || 'm²').trim()}`
+                                : null,
+                              displayStatus || null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        )}
+
                         {(displaySummary || item.body) && (
                           displaySummary ? (
                             <ClampedText

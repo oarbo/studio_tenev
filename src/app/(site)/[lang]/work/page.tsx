@@ -143,6 +143,7 @@ export default async function ProjectsPage({
     title: p.title,
     titleEn: p.titleEn,
     slug: p.slug,
+    hasProjectPage: p.hasProjectPage,
     category: p.category,
     coverImageAlt: p.coverImageAlt,
     image: p.coverImage

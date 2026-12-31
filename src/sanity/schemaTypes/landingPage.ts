@@ -2,6 +2,7 @@ import { defineField, defineType } from 'sanity';
 import LandingFeaturedContentInput from '../components/LandingFeaturedContentInput';
 import FilteredReferenceInput from '../components/FilteredReferenceInput';
 import LandingMediaOverrideInput from '../components/LandingMediaOverrideInput';
+import { BilingualField, TranslateStringInput } from '../components/TranslateInputs';
 
 export default defineType({
   name: 'landingPage',
@@ -29,6 +30,15 @@ export default defineType({
           name: 'customFeaturedItem',
           title: 'Sak på forsiden',
           components: { input: LandingMediaOverrideInput },
+          fieldsets: [
+            {
+              name: 'overrideTitleGroup',
+              title: 'Overstyr tittel på forsiden (Valgfritt)',
+              description:
+                'La stå tomt for å bruke sakens originale tittel.',
+              options: { columns: 2 },
+            },
+          ],
           fields: [
             defineField({
               name: 'item',
@@ -37,6 +47,20 @@ export default defineType({
               to: [{ type: 'project' }, { type: 'news' }],
               components: { input: FilteredReferenceInput },
               validation: (Rule) => Rule.required(),
+            }),
+            defineField({
+              name: 'overrideTitle',
+              title: 'Norsk',
+              type: 'string',
+              fieldset: 'overrideTitleGroup',
+              components: { field: BilingualField, input: TranslateStringInput },
+            }),
+            defineField({
+              name: 'overrideTitleEn',
+              title: 'Engelsk',
+              type: 'string',
+              fieldset: 'overrideTitleGroup',
+              components: { field: BilingualField, input: TranslateStringInput },
             }),
             defineField({
               name: 'disableLink',
@@ -79,6 +103,7 @@ export default defineType({
           preview: {
             select: {
               projectTitle: 'item.title',
+              overrideTitle: 'overrideTitle',
               itemType: 'item._type',
               disableLink: 'disableLink',
               linkTargetTitle: 'linkTarget.title',
@@ -93,6 +118,12 @@ export default defineType({
                   : selection.itemType === 'project'
                   ? 'Prosjekt'
                   : 'Valgt sak';
+              const customTitle =
+                typeof selection.overrideTitle === 'string' && selection.overrideTitle.trim()
+                  ? selection.overrideTitle.trim()
+                  : null;
+              const originalNote =
+                customTitle && selection.projectTitle ? ` · ${selection.projectTitle}` : '';
               const hasCustomTarget =
                 selection.linkTargetTitle &&
                 selection.linkTargetTitle !== selection.projectTitle;
@@ -102,8 +133,8 @@ export default defineType({
                 ? ` · Lenker til ${selection.linkTargetTitle}`
                 : '';
               return {
-                title: selection.projectTitle || 'Valgt sak',
-                subtitle: `${typeLabel}${extra}`,
+                title: customTitle || selection.projectTitle || 'Valgt sak',
+                subtitle: `${typeLabel}${originalNote}${extra}`,
                 media:
                   selection.overrideMedia || selection.projectCover || selection.newsMedia,
               };

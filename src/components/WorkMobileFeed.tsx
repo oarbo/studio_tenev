@@ -37,9 +37,10 @@ export default function WorkMobileFeed({ items }: WorkMobileFeedProps) {
     <ol className="grid grid-cols-1 gap-y-mobile-module-gap w-full px-side-padding pt-[4.25rem]">
       {filteredItems.map((item, index) => {
         const displayTitle = locale === 'en' && item.titleEn ? item.titleEn : item.title;
-        const href = item.slug
-          ? localePath(`/work/${item.slug}`)
-          : localePath(`/work#project-${item._id}`);
+        const href =
+          item.hasProjectPage !== false && item.slug
+            ? localePath(`/work/${item.slug}`)
+            : localePath(`/work#project-${item._id}`);
 
         const useMobileImg = Boolean(item.mobileImage?.url);
         const imgUrl = item.mobileImage?.url || item.coverImage || item.image?.url || '';

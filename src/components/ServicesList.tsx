@@ -65,8 +65,9 @@ export default function ServicesList({ phases, ctaLabel }: ServicesListProps = {
                 aria-expanded={isActive}
                 className="w-full text-left pt-1.5 pb-[calc(1*var(--fm))] md:pb-[calc(0.5*var(--fm))] cursor-pointer focus:outline-none group"
               >
-                <div className="text-black text-[1.125rem] md:text-[1.2rem] leading-(--line-height) group-hover:opacity-70 transition-opacity">
-                  {renderTypography(title, lang)}
+                <div className="flex items-baseline gap-[0.85em] text-black text-[1.125rem] md:text-[1.2rem] leading-(--line-height) group-hover:opacity-70 transition-opacity">
+                  <span className="tabular-nums shrink-0 text-black">{phase.number}</span>
+                  <span>{renderTypography(title, lang)}</span>
                 </div>
               </button>
 
