@@ -29,30 +29,30 @@ export function markNudgeSeen(key: string): void {
 }
 
 /**
- * Spiller en identisk, myk nudge-animasjon på et karusell-wrapper-element
- * via Web Animations API (0px -> -42px -> kort pause -> 0px).
+ * Spiller en identisk, myk nudge-animasjon oppover på et karusell-wrapper-element
+ * via Web Animations API (0px -> -42px opp -> kort pause -> 0px).
  */
 export function playCarouselNudge(wrapper: HTMLElement): Animation | null {
   if (typeof wrapper.animate !== 'function') return null;
   return wrapper.animate(
     [
       {
-        transform: 'translate3d(0px, 0, 0)',
+        transform: 'translate3d(0px, 0px, 0)',
         offset: 0,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
       {
-        transform: 'translate3d(-42px, 0, 0)',
+        transform: 'translate3d(0px, -42px, 0)',
         offset: 0.38,
         easing: 'linear',
       },
       {
-        transform: 'translate3d(-42px, 0, 0)',
+        transform: 'translate3d(0px, -42px, 0)',
         offset: 0.49,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
       {
-        transform: 'translate3d(0px, 0, 0)',
+        transform: 'translate3d(0px, 0px, 0)',
         offset: 1,
       },
     ],

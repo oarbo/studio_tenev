@@ -1,6 +1,48 @@
 import React from 'react';
 import type { PortableTextBlock } from '@portabletext/types';
+import Hypher from 'hypher';
+import nbNoPatterns from 'hyphenation.nb-no';
+import enGbPatterns from 'hyphenation.en-gb';
 import { toBritishEnglish } from './britishEnglish';
+
+const nbHyphenator = new Hypher(nbNoPatterns);
+const enHyphenator = new Hypher(enGbPatterns);
+
+const HYPHEN_WORD_REGEX = /(?<![\p{L}\p{N}@./:\-\u00AD])[\p{Ll}]{6,}(?![\p{L}\p{N}@./:\-\u00AD])/gu;
+
+/**
+ * Setter inn myke bindestreker (\u00AD) med ekte norsk bokmål (nb-no) eller
+ * britisk engelsk (en-gb) ordbok. Strengt minimum: 6 tegn i ordet, minst 3 før
+ * og minst 3 etter bindestrek – fungerer likt i Safari, Chrome og Firefox.
+ */
+function applyStrictHyphenation(text: string, lang?: string): string {
+  if (!text || text.length < 6) return text;
+  const isEnglish = Boolean(
+    lang && (lang === 'en' || lang.startsWith('en-') || lang.startsWith('en_'))
+  );
+  const hyphenator = isEnglish ? enHyphenator : nbHyphenator;
+
+  return text.replace(HYPHEN_WORD_REGEX, (word) => {
+    const parts = hyphenator.hyphenate(word);
+    if (parts.length <= 1) return word;
+
+    let result = '';
+    let plainLength = 0;
+    const totalLength = word.length;
+
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const remainingLength = totalLength - plainLength;
+      if (i > 0 && plainLength >= 3 && remainingLength >= 3) {
+        result += '\u00AD';
+      }
+      result += part;
+      plainLength += part.length;
+    }
+
+    return result;
+  });
+}
 
 const TYPOGRAPHY_TOKEN_REGEX = /(\p{Lu}{2,}|(?<![\p{L}\p{N}])\p{L}*\p{Lu}[\p{L}\p{N}’']{3,})/gu;
 const CAPS_TOKEN_REGEX = /^\p{Lu}{2,}$/u;
@@ -147,7 +189,9 @@ export function renderTypography(text?: string | null, lang?: string): React.Rea
 
   const formatted = formatTypography(text, lang);
   const segments = splitTypographySegments(formatted, true);
-  if (segments.length === 1 && segments[0].mark === null) return formatted;
+  if (segments.length === 1 && segments[0].mark === null) {
+    return applyStrictHyphenation(formatted, lang);
+  }
 
   return segments.map((seg, i) => {
     if (seg.mark === 'caps') {
@@ -160,7 +204,7 @@ export function renderTypography(text?: string | null, lang?: string): React.Rea
     if (seg.mark === 'noHyphens') {
       return React.createElement('span', { key: i, className: 'no-hyphens' }, seg.text);
     }
-    return seg.text;
+    return applyStrictHyphenation(seg.text, lang);
   });
 }
 
@@ -198,7 +242,7 @@ export function formatPortableText<T extends PortableTextBlock>(blocks?: T[], la
             newChildren.push({
               ...child,
               _key: `${child._key || childIdx}-${partIdx}`,
-              text: seg.text,
+              text: seg.mark === null ? applyStrictHyphenation(seg.text, lang) : seg.text,
               marks,
             });
           });
@@ -207,7 +251,7 @@ export function formatPortableText<T extends PortableTextBlock>(blocks?: T[], la
 
         newChildren.push({
           ...child,
-          text: formatted,
+          text: applyStrictHyphenation(formatted, lang),
         });
         return;
       }

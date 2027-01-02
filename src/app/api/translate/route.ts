@@ -4,7 +4,9 @@ import { toBritishEnglish } from '@/utils/britishEnglish';
 
 const MAX_TRANSLATE_CHARS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 30;
+const RATE_LIMIT_MAX_REQUESTS = 60;
+const UPSTREAM_TIMEOUT_MS = 6000;
+const MYMEMORY_MAX_CHARS = 480;
 
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
 
@@ -32,12 +34,14 @@ function isAuthorizedOrigin(request: Request): boolean {
 
   // Kun tillat kall fra egen opprinnelse (Sanity Studio på /admin)
   const reqUrl = new URL(request.url);
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const allowedHosts = new Set([reqUrl.host, ...(forwardedHost ? [forwardedHost] : [])]);
   const origin = request.headers.get('origin');
   const referer = request.headers.get('referer');
 
   if (origin) {
     try {
-      if (new URL(origin).host === reqUrl.host) return true;
+      if (allowedHosts.has(new URL(origin).host)) return true;
     } catch {
       return false;
     }
@@ -46,7 +50,7 @@ function isAuthorizedOrigin(request: Request): boolean {
   if (referer) {
     try {
       const refUrl = new URL(referer);
-      if (refUrl.host === reqUrl.host && refUrl.pathname.startsWith('/admin')) {
+      if (allowedHosts.has(refUrl.host) && refUrl.pathname.startsWith('/admin')) {
         return true;
       }
     } catch {
@@ -84,6 +88,7 @@ async function translateWithGooglePost(text: string, from: string, to: string): 
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     },
     body: params.toString(),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -96,8 +101,13 @@ async function translateWithGooglePost(text: string, from: string, to: string): 
 }
 
 async function translateWithMyMemory(text: string, from: string, to: string): Promise<string> {
+  const trimmed = text.trim();
+  if (trimmed.length > MYMEMORY_MAX_CHARS) {
+    throw new Error('MyMemory text exceeds length limit');
+  }
+
   const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
-    text.trim()
+    trimmed
   )}&langpair=${encodeURIComponent(from)}|${encodeURIComponent(to)}`;
 
   const res = await fetch(url, {
@@ -105,22 +115,29 @@ async function translateWithMyMemory(text: string, from: string, to: string): Pr
       'User-Agent':
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)',
     },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
 
   if (!res.ok) {
     throw new Error(`MyMemory upstream returned ${res.status}`);
   }
 
-  const data: { responseData?: { translatedText?: string } } = await res.json();
-  if (data?.responseData?.translatedText) {
-    return data.responseData.translatedText
+  const data: { responseData?: { translatedText?: string }; responseStatus?: number } =
+    await res.json();
+  const raw = data?.responseData?.translatedText;
+  if (
+    raw &&
+    data.responseStatus !== 429 &&
+    !/^(MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE)/i.test(raw.trim())
+  ) {
+    return raw
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
       .replace(/&amp;/g, '&')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>');
   }
-  throw new Error('MyMemory empty response');
+  throw new Error('MyMemory empty or warning response');
 }
 
 async function translateWithGoogleGet(text: string, from: string, to: string): Promise<string> {
@@ -133,6 +150,7 @@ async function translateWithGoogleGet(text: string, from: string, to: string): P
       'User-Agent':
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
 
   if (!res.ok) {

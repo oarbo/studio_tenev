@@ -768,7 +768,7 @@ export default function OrderableProjectList() {
                             {item.title}
                           </Text>
                           {item.year && (
-                            <Box marginTop={1}>
+                            <Box style={{ marginTop: 9 }}>
                               <Text
                                 size={1}
                                 muted={!isSelected}

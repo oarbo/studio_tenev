@@ -408,6 +408,36 @@ export default defineType({
               components: { input: ArrayTagsAutocompleteInput },
             }),
             defineField({
+              name: 'memberEmails',
+              title: 'E-post til ansatte (Valgfritt)',
+              description: 'Legg inn e-postadresse for ansatte som skal ha synlig e-post på Studio-siden. Navnet må matche navnet i Ansatte-listen over. Står feltet tomt, vises ingen e-post.',
+              type: 'array',
+              of: [
+                {
+                  type: 'object',
+                  name: 'memberEmail',
+                  title: 'Ansatt e-post',
+                  fields: [
+                    defineField({
+                      name: 'name',
+                      title: 'Navn',
+                      type: 'string',
+                      validation: (Rule) => Rule.required(),
+                    }),
+                    defineField({
+                      name: 'email',
+                      title: 'E-post',
+                      type: 'string',
+                      validation: (Rule) => Rule.email().error('Oppgi en gyldig e-postadresse'),
+                    }),
+                  ],
+                  preview: {
+                    select: { title: 'name', subtitle: 'email' },
+                  },
+                },
+              ],
+            }),
+            defineField({
               name: 'members',
               title: 'Medlemmer (Utgått – flyttet til Ansatte)',
               type: 'array',

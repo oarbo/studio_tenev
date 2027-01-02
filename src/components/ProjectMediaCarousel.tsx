@@ -525,7 +525,7 @@ function ProjectMediaCarouselInner({
   }, []);
 
   useEffect(() => {
-    if (displaySlides.length <= 1 || typeof window === 'undefined') {
+    if (isDrawings || displaySlides.length <= 1 || typeof window === 'undefined') {
       return;
     }
 
@@ -609,7 +609,7 @@ function ProjectMediaCarouselInner({
       nudgeAnimRef.current?.cancel();
       nudgeAnimRef.current = null;
     };
-  }, [isInline, displaySlides.length]);
+  }, [isDrawings, isInline, displaySlides.length]);
 
   const scrollPrev = useCallback(() => {
     if (emblaApi) emblaApi.scrollPrev();
@@ -866,9 +866,9 @@ function ProjectMediaCarouselInner({
       }}
       className={`w-full bg-white carousel-hero-container carousel-tablet-view ${
         isInline
-          ? 'carousel-inline py-0'
-          : 'project-detail-hero pt-20 pb-16'
-      } overflow-hidden relative select-none ${cursorClass}`}
+          ? 'carousel-inline py-0 overflow-x-clip overflow-y-visible'
+          : 'project-detail-hero pt-20 pb-16 overflow-hidden'
+      } relative select-none ${cursorClass}`}
     >
       <div ref={nudgeWrapperRef} style={{ willChange: 'transform' }}>
       <div

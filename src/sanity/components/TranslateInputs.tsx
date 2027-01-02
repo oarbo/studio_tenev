@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   StringInputProps,
   TextInputProps,
@@ -44,12 +44,39 @@ function extractSourceText(val: unknown): string {
   return '';
 }
 
+function createBlockKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function useSanityTranslation(
   path: Path,
   onTranslated: (translatedText: string, sourceValue: unknown) => void
 ) {
   const [isTranslating, setIsTranslating] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showFeedback = useCallback((message: string, durationMs = 3000) => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    setFeedback(message);
+    feedbackTimerRef.current = setTimeout(() => {
+      setFeedback(null);
+      feedbackTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   const currentFieldName = String(path[path.length - 1]);
   const isEn = currentFieldName.endsWith('En');
@@ -70,43 +97,62 @@ function useSanityTranslation(
   const primarySourceValue = useFormValue(parentPath.concat(isEn ? baseName : `${baseName}En`));
   const noSuffixSourceValue = useFormValue(parentPath.concat(`${baseName}No`));
   const sourceValue = isEn
-    ? (noSuffixSourceValue !== undefined ? noSuffixSourceValue : primarySourceValue)
+    ? (extractSourceText(noSuffixSourceValue) ? noSuffixSourceValue : primarySourceValue)
     : primarySourceValue;
 
   const handleTranslate = useCallback(async () => {
     const textToTranslate = extractSourceText(sourceValue);
 
     if (!textToTranslate) {
-      setFeedback(emptyFeedback);
-      setTimeout(() => setFeedback(null), 3000);
+      showFeedback(emptyFeedback, 3000);
       return;
     }
 
     setIsTranslating(true);
     setFeedback(null);
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+
+    const controller = new AbortController();
+    const requestTimeout = setTimeout(() => controller.abort(), 20_000);
 
     try {
       const res = await fetch('/api/translate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: textToTranslate, from: fromLang, to: toLang }),
+        signal: controller.signal,
       });
 
-      if (!res.ok) throw new Error('Kunne ikke oversette');
+      const data: { translatedText?: string; error?: string } = await res
+        .json()
+        .catch(() => ({}));
 
-      const data: { translatedText?: string } = await res.json();
-      if (data.translatedText) {
-        onTranslated(data.translatedText, sourceValue);
-        setFeedback('Oversatt!');
-        setTimeout(() => setFeedback(null), 2000);
+      if (!res.ok) {
+        throw new Error(data.error || `Kunne ikke oversette (${res.status})`);
       }
-    } catch {
-      setFeedback('Feil under oversettelse');
-      setTimeout(() => setFeedback(null), 3000);
+
+      if (data.translatedText && data.translatedText.trim()) {
+        onTranslated(data.translatedText, sourceValue);
+        showFeedback('Oversatt!', 2000);
+      } else {
+        showFeedback('Ingen oversettelse mottatt', 3000);
+      }
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      const msg = isTimeout
+        ? 'Oversettelsen tok for lang tid – prøv igjen'
+        : err instanceof Error && err.message
+          ? err.message
+          : 'Feil under oversettelse';
+      showFeedback(msg, 4000);
     } finally {
+      clearTimeout(requestTimeout);
       setIsTranslating(false);
     }
-  }, [sourceValue, onTranslated, fromLang, toLang, emptyFeedback]);
+  }, [sourceValue, onTranslated, fromLang, toLang, emptyFeedback, showFeedback]);
 
   return { isEn, isTranslating, feedback, buttonLabel, handleTranslate };
 }
@@ -287,20 +333,22 @@ export function TranslateBlockInput(props: ArrayOfObjectsInputProps) {
         .filter(Boolean);
 
       const baseBlocks = Array.isArray(sourceValue)
-        ? (sourceValue as Array<{ style?: string }>)
+        ? (sourceValue as Array<{ style?: string; listItem?: string; level?: number }>)
         : [];
 
       const nextBlocks = paragraphs.map((para, idx) => {
         const baseBlock = baseBlocks[idx];
         return {
           _type: 'block',
-          _key: Math.random().toString(36).substring(2, 10),
+          _key: createBlockKey(),
           style: baseBlock?.style || 'normal',
+          ...(baseBlock?.listItem ? { listItem: baseBlock.listItem } : {}),
+          ...(typeof baseBlock?.level === 'number' ? { level: baseBlock.level } : {}),
           markDefs: [],
           children: [
             {
               _type: 'span',
-              _key: Math.random().toString(36).substring(2, 10),
+              _key: createBlockKey(),
               text: para,
               marks: [],
             },
@@ -308,7 +356,9 @@ export function TranslateBlockInput(props: ArrayOfObjectsInputProps) {
         };
       });
 
-      onChange(set(nextBlocks));
+      if (nextBlocks.length > 0) {
+        onChange(set(nextBlocks));
+      }
     },
     [onChange]
   );

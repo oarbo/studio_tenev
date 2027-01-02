@@ -162,7 +162,7 @@ li, blockquote {
   -webkit-hanging-punctuation: none;
 }
 
-/* Balansert form på avsnitt: konservativ automatisk orddeling */
+/* Balansert form på avsnitt: deterministisk orddeling via hypher (nb-no / en-GB, min 6 tegn, 3/3) */
 p,
 li,
 blockquote,
@@ -170,14 +170,13 @@ blockquote,
 .prose,
 .text-measure,
 .text-measure-left {
-  -webkit-hyphens: auto;
-  -ms-hyphens: auto;
-  hyphens: auto;
-  /* Minst 10 tegn i ordet, minst 5 før og 5 etter bindestrek (inkl. Safari -webkit-prefiks) */
-  -webkit-hyphenate-limit-before: 5;
-  -webkit-hyphenate-limit-after: 5;
+  -webkit-hyphens: manual;
+  -ms-hyphens: manual;
+  hyphens: manual;
+  -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 3;
   -webkit-hyphenate-limit-lines: 1;
-  hyphenate-limit-chars: 10 5 5;
+  hyphenate-limit-chars: 6 3 3;
   hyphenate-limit-lines: 1;
   hyphenate-limit-last: always;
 }

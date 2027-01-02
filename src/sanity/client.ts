@@ -57,7 +57,7 @@ export async function sanityFetch<T>({
   params = {},
   tags = [],
   revalidate = 3600,
-  useCdn = true,
+  useCdn = false,
 }: SanityFetchOptions): Promise<T> {
   if (previewClient) {
     const raw = await previewClient.fetch<T>(query, params, {
@@ -723,7 +723,7 @@ export const getProjectBySlugQuery = `
 
 // Spørring for oppsummering av alle prosjekter (for relaterte prosjekter nederst)
 export const getAllProjectsSummaryQuery = `
-*[_type == "project" && trashed != true && hideFromOverview != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0)] | order(coalesce(completionYear, startYear) desc, _createdAt desc) {
+*[_type == "project" && trashed != true && hideFromOverview != true && hideProjectPage != true && defined(slug.current) && (defined(coverImage.asset) || count(carouselMedia) > 0)] | order(coalesce(completionYear, startYear) desc, _createdAt desc) {
   _id,
   title,
   titleEn,
@@ -833,6 +833,10 @@ export const getStudioQuery = `
       name
     },
     items,
+    memberEmails[] {
+      name,
+      email
+    },
     studioName,
     address,
     email,

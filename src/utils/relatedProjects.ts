@@ -8,6 +8,8 @@ export interface RelatedProjectCandidate {
   use?: string | string[];
   type?: string | string[];
   coverImage?: string;
+  hasProjectPage?: boolean;
+  hideProjectPage?: boolean;
 }
 
 const GENERIC_CLIENT_NAMES = new Set([
@@ -92,7 +94,9 @@ export function selectRelatedProjects<T extends RelatedProjectCandidate>(
       p._id !== current._id &&
       Boolean(p.slug) &&
       p.slug !== current.slug &&
-      Boolean(p.coverImage)
+      Boolean(p.coverImage) &&
+      p.hasProjectPage !== false &&
+      p.hideProjectPage !== true
   );
 
   if (otherProjects.length === 0) return [];

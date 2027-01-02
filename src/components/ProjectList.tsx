@@ -208,6 +208,82 @@ function ClampedText({
   );
 }
 
+function OverflowMarquee({
+  children,
+  title,
+  className = '',
+}: {
+  children: React.ReactNode;
+  title?: string;
+  className?: string;
+}) {
+  const outerRef = React.useRef<HTMLDivElement>(null);
+  const innerRef = React.useRef<HTMLSpanElement>(null);
+  const animRef = React.useRef<Animation | null>(null);
+
+  const handleMouseEnter = () => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    const overflow = inner.scrollWidth - outer.clientWidth;
+    if (overflow <= 2 || typeof inner.animate !== 'function') return;
+
+    animRef.current?.cancel();
+    inner.style.maxWidth = 'none';
+    const travel = Math.ceil(overflow + 8);
+    const moveMs = Math.min(4000, Math.max(1200, travel * 22));
+    const totalMs = moveMs * 2 + 1000;
+    const p1 = moveMs / totalMs;
+    const p2 = (moveMs + 700) / totalMs;
+
+    animRef.current = inner.animate(
+      [
+        { transform: 'translate3d(0px, 0, 0)', offset: 0 },
+        { transform: `translate3d(-${travel}px, 0, 0)`, offset: p1 },
+        { transform: `translate3d(-${travel}px, 0, 0)`, offset: p2 },
+        { transform: 'translate3d(0px, 0, 0)', offset: 1 },
+      ],
+      { duration: totalMs, easing: 'linear', fill: 'none' }
+    );
+    animRef.current.onfinish = () => {
+      if (innerRef.current) innerRef.current.style.maxWidth = '';
+      animRef.current = null;
+    };
+  };
+
+  const handleMouseLeave = () => {
+    animRef.current?.cancel();
+    animRef.current = null;
+    if (innerRef.current) innerRef.current.style.maxWidth = '';
+  };
+
+  React.useEffect(() => {
+    return () => {
+      animRef.current?.cancel();
+      animRef.current = null;
+    };
+  }, []);
+
+  return (
+    <div
+      ref={outerRef}
+      title={title}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className={`min-w-0 overflow-hidden whitespace-nowrap ${className}`}
+    >
+      <span
+        ref={innerRef}
+        className="inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap align-bottom"
+      >
+        {children}
+      </span>
+    </div>
+  );
+}
+
 export const isProjectExpandable = (
   item: Pick<ProjectListItem, 'coverImage' | 'summary' | 'body'>
 ): boolean => {
@@ -461,19 +537,25 @@ export default function ProjectList({
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() => toggleItem(item._id)}
-                      className="flex-1 min-w-0 pr-4 max-md:whitespace-nowrap max-md:truncate md:col-span-5 xl:col-span-1 md:pr-0 font-normal text-left group-hover:opacity-70 transition-opacity bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black"
+                      className="flex-1 min-w-0 pr-4 md:col-span-5 xl:col-span-1 md:pr-0 font-normal text-left group-hover:opacity-70 transition-opacity bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-black overflow-hidden"
                     >
-                      {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
+                      <OverflowMarquee title={displayTitle}>
+                        {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
+                      </OverflowMarquee>
                     </button>
                   ) : (
-                    <div className="flex-1 min-w-0 pr-4 max-md:whitespace-nowrap max-md:truncate md:col-span-5 xl:col-span-1 md:pr-0 font-normal">
-                      {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
+                    <div className="flex-1 min-w-0 pr-4 md:col-span-5 xl:col-span-1 md:pr-0 font-normal overflow-hidden">
+                      <OverflowMarquee title={displayTitle}>
+                        {renderTypography(displayTitle, locale === 'en' ? 'en-GB' : 'nb')}
+                      </OverflowMarquee>
                     </div>
                   )}
 
                   {/* Type (hidden on mobile; each tag is individually clickable) */}
-                  <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0">
-                    {renderTagList(projectTags)}
+                  <div className="hidden md:block md:col-span-4 xl:col-span-1 min-w-0 overflow-hidden">
+                    <OverflowMarquee title={projectTags.map((tag) => translateTag(tag)).join(', ')}>
+                      {renderTagList(projectTags)}
+                    </OverflowMarquee>
                   </div>
 
                   {/* Size (hidden on mobile) */}
@@ -496,11 +578,13 @@ export default function ProjectList({
 
                   {/* Status (hidden on mobile and tablet, shown on xl desktop) */}
                   <div
-                    className={`hidden xl:block xl:col-span-1 min-w-0 ${
+                    className={`hidden xl:block xl:col-span-1 min-w-0 overflow-hidden ${
                       isExpandable ? 'group-hover:opacity-70 transition-opacity' : ''
                     }`}
                   >
-                    {displayStatus}
+                    <OverflowMarquee title={displayStatus || undefined}>
+                      {displayStatus}
+                    </OverflowMarquee>
                   </div>
                 </div>
 

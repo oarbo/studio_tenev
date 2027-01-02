@@ -42,6 +42,10 @@ export interface StudioContentBlock {
     name: string;
   }>;
   items?: string[];
+  memberEmails?: Array<{
+    name?: string;
+    email?: string;
+  }>;
   studioName?: string;
   address?: string;
   email?: string;
@@ -92,7 +96,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
     const ph = siteSettings?.contactPhone || studioData?.contactPhone || '+47 950 40 910';
 
     return (
-      <div className="border-t border-black pt-1.5 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+      <div className="border-t border-black pt-[calc(0.375rem+7px)] text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
         <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
           {t('contact')}
         </h2>
@@ -178,7 +182,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                     className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
                   >
                     <div
-                      className={`text-measure ${!isIntroBlock ? 'border-t border-black pt-1.5' : ''}`}
+                      className={`text-measure ${!isIntroBlock ? 'border-t border-black pt-[calc(0.375rem+7px)]' : ''}`}
                       lang={lang}
                     >
                       {displayTitle && (
@@ -339,14 +343,38 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                     key={block._key}
                     className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
                   >
-                    <div className="text-measure border-t border-black pt-1.5 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                    <div className="text-measure border-t border-black pt-[calc(0.375rem+7px)] text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
                       <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
                         {displayTitle}
                       </h2>
                       <ul className="flex flex-col">
-                        {names.map((name, i) => (
-                          <li key={i}>{name}</li>
-                        ))}
+                        {names.map((name, i) => {
+                          const normalizedName = name.trim().toLowerCase();
+                          const matchedEmail = (block.memberEmails || [])
+                            .find(
+                              (entry) =>
+                                entry?.name?.trim().toLowerCase() === normalizedName &&
+                                Boolean(entry?.email?.trim())
+                            )
+                            ?.email?.trim();
+
+                          return (
+                            <li
+                              key={i}
+                              className="flex flex-wrap items-baseline justify-between gap-x-4"
+                            >
+                              <span>{name}</span>
+                              {matchedEmail && (
+                                <a
+                                  href={`mailto:${matchedEmail}`}
+                                  className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer"
+                                >
+                                  {matchedEmail}
+                                </a>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   </div>
@@ -430,7 +458,7 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                     key={block._key}
                     className={`md:col-span-12 xl:col-start-3 xl:col-span-8 ${topMarginClass}`}
                   >
-                    <div className="text-measure border-t border-black pt-1.5 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
+                    <div className="text-measure border-t border-black pt-[calc(0.375rem+7px)] text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
                       <h2 className="font-normal mb-4 text-[1.125rem] md:text-[1.2rem] leading-(--line-height)">
                         {displayTitle}
                       </h2>
