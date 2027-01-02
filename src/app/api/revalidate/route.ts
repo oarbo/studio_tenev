@@ -11,6 +11,22 @@ interface SanityWebhookPayload {
  * Verifiserer Sanity webhook-signatur (HMAC-SHA256 via Web Crypto API — fungerer på Cloudflare Workers og Node).
  * Støtter også direkte Bearer / x-revalidate-secret header for enkel manuell eller CI-testing.
  */
+/**
+ * Constant-time strengsammenligning (Cloudflare Workers- og Node-kompatibel)
+ * for å unngå timing-lekkasjer ved verifisering av webhook-signatur/secret.
+ */
+function timingSafeEqualString(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i++) {
+    diff |= aBytes[i] ^ bBytes[i];
+  }
+  return diff === 0;
+}
+
 async function verifyWebhookSecret(request: NextRequest, rawBody: string): Promise<boolean> {
   const secret = process.env.SANITY_REVALIDATE_SECRET;
   if (!secret) {
@@ -21,7 +37,7 @@ async function verifyWebhookSecret(request: NextRequest, rawBody: string): Promi
   const directHeader =
     request.headers.get('x-revalidate-secret') ||
     request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (directHeader && directHeader === secret) {
+  if (directHeader && timingSafeEqualString(directHeader, secret)) {
     return true;
   }
 
@@ -61,7 +77,7 @@ async function verifyWebhookSecret(request: NextRequest, rawBody: string): Promi
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-  return base64 === signature;
+  return timingSafeEqualString(base64, signature);
 }
 
 export async function POST(request: NextRequest) {

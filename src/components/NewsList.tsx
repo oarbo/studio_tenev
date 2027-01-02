@@ -5,6 +5,7 @@ import Link from 'next/link';
 import SanityImage, { SanityHotspot } from './SanityImage';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { renderTypography } from '@/utils/typography';
+import { sanitizeHref } from '@/utils/format';
 
 export interface ExpandingListItem {
   _id: string;
@@ -419,11 +420,13 @@ export default function NewsList({
                             {locale === 'en' && item.contentEn ? item.contentEn : item.content}
                           </div>
 
-                          {item.link && (
+                          {item.link && sanitizeHref(item.link) && (
                             <div>
                               <Link
                                 href={
-                                  item.link.startsWith('http') ? item.link : localePath(item.link)
+                                  item.link.startsWith('http')
+                                    ? sanitizeHref(item.link)!
+                                    : localePath(sanitizeHref(item.link)!)
                                 }
                                 className="inline-block border-b border-black hover:opacity-70 transition-opacity"
                                 target={item.link.startsWith('http') ? '_blank' : undefined}
@@ -567,11 +570,13 @@ export default function NewsList({
                         {locale === 'en' && item.contentEn ? item.contentEn : item.content}
                       </div>
 
-                      {item.link && (
+                      {item.link && sanitizeHref(item.link) && (
                         <div>
                           <Link
                             href={
-                              item.link.startsWith('http') ? item.link : localePath(item.link)
+                              item.link.startsWith('http')
+                                ? sanitizeHref(item.link)!
+                                : localePath(sanitizeHref(item.link)!)
                             }
                             className="inline-block border-b border-black hover:opacity-70 transition-opacity"
                             target={item.link.startsWith('http') ? '_blank' : undefined}

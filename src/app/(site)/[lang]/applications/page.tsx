@@ -5,7 +5,7 @@ import Layout from '@/components/Layout';
 import ApplicationsContent from '@/components/ApplicationsContent';
 import { getApplicationsData } from '@/sanity/client';
 import { isValidLocale, localizePath } from '@/i18n/routing';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 
 export const revalidate = 3600;
 
@@ -49,7 +49,7 @@ export default async function ApplicationsPage({
     <Layout noPadding>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(breadcrumbJsonLd) }}
       />
       <ApplicationsContent text={applications?.text} textEn={applications?.textEn} />
     </Layout>

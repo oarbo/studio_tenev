@@ -12,6 +12,7 @@ import {
 } from '@/i18n/routing';
 import { getSiteSettings, isPreviewSite } from '@/sanity/client';
 import { withSanityImageParams } from '@/utils/sanityImage';
+import { safeJsonLdStringify } from '@/utils/seo';
 
 export const revalidate = 3600;
 
@@ -338,7 +339,7 @@ export default async function SiteRootLayout({
         <link rel="stylesheet" href="https://use.typekit.net/qvj5iro.css" />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(jsonLd) }}
         />
       </head>
       <body className="font-sans text-base antialiased bg-white text-black min-h-full flex flex-col">

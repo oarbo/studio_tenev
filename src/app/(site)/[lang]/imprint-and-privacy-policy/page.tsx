@@ -5,7 +5,7 @@ import Layout from '@/components/Layout';
 import { getSiteSettings, getProjectCreditsData, getImprintPageData } from '@/sanity/client';
 import ImprintContent, { ProjectCreditItem, type ImprintPageData } from '@/components/ImprintContent';
 import { isValidLocale, localizePath } from '@/i18n/routing';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 
 export const revalidate = 3600;
 
@@ -58,7 +58,7 @@ export default async function ImprintAndPrivacyPolicyPage({
     <Layout noPadding>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(breadcrumbJsonLd) }}
       />
       <ImprintContent
         studioName={siteSettings?.studioName}

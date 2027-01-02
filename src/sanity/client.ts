@@ -1073,7 +1073,8 @@ export const getProjectsData = cache(async <T = unknown[]>(): Promise<T> => {
       return 0;
     });
     return sorted as unknown as T;
-  } catch {
+  } catch (err) {
+    console.error('getProjectsData failed:', err);
     return [] as unknown as T;
   }
 });
@@ -1120,7 +1121,8 @@ export const getAllProjectsSummary = cache(async <T = unknown[]>(): Promise<T> =
       return item;
     });
     return mapped as unknown as T;
-  } catch {
+  } catch (err) {
+    console.error('getAllProjectsSummary failed:', err);
     return [] as unknown as T;
   }
 });

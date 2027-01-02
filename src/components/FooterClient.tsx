@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { sanitizeHref } from '@/utils/format';
 import FooterBackToTop from './FooterBackToTop';
 import LanguageSwitcher from './LanguageSwitcher';
 
@@ -40,10 +41,10 @@ export default function FooterClient({
           {t('privacyPolicy')}
         </Link>
       </li>
-      {instagram && (
+      {instagram && sanitizeHref(instagram) && (
         <li>
           <a
-            href={instagram}
+            href={sanitizeHref(instagram)}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:opacity-70 transition-opacity"
@@ -52,10 +53,10 @@ export default function FooterClient({
           </a>
         </li>
       )}
-      {spotify && (
+      {spotify && sanitizeHref(spotify) && (
         <li>
           <a
-            href={spotify}
+            href={sanitizeHref(spotify)}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:opacity-70 transition-opacity"
@@ -64,10 +65,10 @@ export default function FooterClient({
           </a>
         </li>
       )}
-      {linkedin && (
+      {linkedin && sanitizeHref(linkedin) && (
         <li>
           <a
-            href={linkedin}
+            href={sanitizeHref(linkedin)}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:opacity-70 transition-opacity"

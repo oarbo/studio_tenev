@@ -11,7 +11,7 @@ import { ProjectListItem } from '@/components/ProjectList';
 import { SanityHotspot } from '@/components/SanityImage';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
 import { extractPlainTextFromBlocks } from '@/utils/format';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 import { withSanityImageParams } from '@/utils/sanityImage';
 import type { PortableTextBlock } from '@portabletext/types';
 
@@ -218,7 +218,7 @@ export default async function ProjectsPage({
     <Layout noPadding={true}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(workJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(workJsonLd) }}
       />
       <div className="w-full flex flex-col mb-mobile-module-gap md:landscape:mb-42 xl:mb-42 relative">
         <h1 className="sr-only">

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import Layout from '@/components/Layout';
 import KontaktContent from '@/components/KontaktContent';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 
 export const revalidate = 3600;
 
@@ -63,7 +63,7 @@ export default async function KontaktPage({
     <Layout noPadding>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(contactJsonLd) }}
       />
       <KontaktContent />
     </Layout>

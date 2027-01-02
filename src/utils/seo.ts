@@ -112,3 +112,11 @@ export function buildBreadcrumbJsonLd(
     })),
   };
 }
+
+/**
+ * Serialiserer JSON-LD trygt for innsetting i <script type="application/ld+json">,
+ * slik at `<` (f.eks. `</script>`) aldri kan bryte ut av script-taggen.
+ */
+export function safeJsonLdStringify(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}

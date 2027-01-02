@@ -115,7 +115,7 @@ export async function POST(request: Request) {
           from: fromEmail,
           to: [toEmail],
           reply_to: cleanEmail,
-          subject: `Ny henvendelse fra ${cleanName}`,
+          subject: `Ny henvendelse fra ${cleanName.replace(/[\r\n]+/g, ' ')}`,
           text: plainTextBody,
           html: htmlBody,
         }),

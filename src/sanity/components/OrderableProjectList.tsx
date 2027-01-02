@@ -287,8 +287,8 @@ export default function OrderableProjectList() {
 
     const sub = client
       .listen(
-        `*[_type == "project" || _id == "${PROJECT_ORDER_ID}"]`,
-        {},
+        `*[_type == "project" || _id == $orderId]`,
+        { orderId: PROJECT_ORDER_ID },
         { includeResult: false, visibility: 'query' }
       )
       .subscribe({

@@ -107,3 +107,29 @@ export function getContentGridClassAndSizes(
 export function formatTelHref(phone: string): string {
   return `tel:${phone.replace(/\s+/g, '')}`;
 }
+
+/**
+ * Validerer en dynamisk URL/lenke fra CMS slik at kun trygge protokoller
+ * (https:, http:, mailto:, tel:) eller relative stier (/..., #...) slippes gjennom.
+ */
+export function sanitizeHref(raw?: string | null): string | undefined {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  if (trimmed.startsWith('#')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'http:' ||
+      parsed.protocol === 'mailto:' ||
+      parsed.protocol === 'tel:'
+    ) {
+      return trimmed;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}

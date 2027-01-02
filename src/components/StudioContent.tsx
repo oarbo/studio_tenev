@@ -7,7 +7,7 @@ import SanityImage, { SanityHotspot } from '@/components/SanityImage';
 import ProjectSlideshow, { SlideshowImage } from '@/components/ProjectSlideshow';
 import { PortableText } from '@portabletext/react';
 import { formatPortableText, portableTextComponents, renderTypography } from '@/utils/typography';
-import { formatTelHref, getContentGridClassAndSizes } from '@/utils/format';
+import { formatTelHref, getContentGridClassAndSizes, sanitizeHref } from '@/utils/format';
 import { renderTextWithEmail } from '@/utils/renderTextWithEmail';
 import { useLanguage } from '@/i18n/LanguageContext';
 import type { NormalizedSiteSettings } from '@/sanity/client';
@@ -489,10 +489,10 @@ export default function StudioContent({ studioData, siteSettings }: StudioConten
                             </div>
                           )}
                         </div>
-                        {insta && (
+                        {insta && sanitizeHref(insta) && (
                           <div>
                             <a
-                              href={insta}
+                              href={sanitizeHref(insta)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="hover:underline underline-offset-4 decoration-1 whitespace-nowrap cursor-pointer"

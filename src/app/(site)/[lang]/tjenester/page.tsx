@@ -6,7 +6,7 @@ import TjenesterContent, { type ServicesPageData } from '@/components/TjenesterC
 import { SERVICE_PHASES } from '@/data/servicePhases';
 import { getServicesPageData } from '@/sanity/client';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 
 export const revalidate = 3600;
 
@@ -96,7 +96,7 @@ export default async function TjenesterPage({
     <Layout noPadding>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(servicesJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(servicesJsonLd) }}
       />
       <TjenesterContent data={servicesData} />
     </Layout>

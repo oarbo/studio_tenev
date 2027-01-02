@@ -7,7 +7,7 @@ import NewsList, { ExpandingListItem } from '@/components/NewsList';
 import { SanityHotspot } from '@/components/SanityImage';
 import { formatTypography, renderTypography } from '@/utils/typography';
 import { isValidLocale, localizePath, SITE_URL } from '@/i18n/routing';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 import { withSanityImageParams } from '@/utils/sanityImage';
 
 export const revalidate = 3600;
@@ -137,7 +137,7 @@ export default async function NewsPage({
     <Layout noPadding>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(newsJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(newsJsonLd) }}
       />
       <div className="w-full flex flex-col mb-mobile-module-gap md:landscape:mb-42 xl:mb-42 pt-content-top">
         <h1 className="sr-only">

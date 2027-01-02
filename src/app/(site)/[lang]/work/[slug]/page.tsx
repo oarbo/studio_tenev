@@ -37,7 +37,7 @@ import {
   isValidLocale,
   localizePath,
 } from '@/i18n/routing';
-import { buildBreadcrumbJsonLd, buildPageMetadata } from '@/utils/seo';
+import { buildBreadcrumbJsonLd, buildPageMetadata, safeJsonLdStringify } from '@/utils/seo';
 import { withSanityImageParams } from '@/utils/sanityImage';
 import { selectRelatedProjects } from '@/utils/relatedProjects';
 
@@ -887,8 +887,7 @@ export default async function ProjectDetailPage({
     slide: ProjectMediaSlide,
     idx: number,
     _total: number,
-    isPriority = false,
-    _mode: 'hero' | 'carousel' | 'col3' = 'carousel'
+    isPriority = false
   ) => {
     const ar = slide.aspectRatio || 1.4;
     const altText = slide.alt || displayTitle;
@@ -1142,7 +1141,7 @@ export default async function ProjectDetailPage({
   const mobileCol1 = (
     <div className="w-full flex flex-col gap-mobile-module-gap">
       {mobilePhotoSlides.length > 0 &&
-        renderMobileSlide(mobilePhotoSlides[0], 0, mobilePhotoSlides.length, true, 'hero')}
+        renderMobileSlide(mobilePhotoSlides[0], 0, mobilePhotoSlides.length, true)}
 
       <div className="w-full">
         <ProjectDetailHeaderRow project={project} />
@@ -1153,7 +1152,7 @@ export default async function ProjectDetailPage({
           {mobilePhotoSlides
             .slice(1)
             .map((slide, idx) =>
-              renderMobileSlide(slide, idx + 1, mobilePhotoSlides.length, false, 'carousel')
+              renderMobileSlide(slide, idx + 1, mobilePhotoSlides.length, false)
             )}
         </div>
       )}
@@ -1200,7 +1199,7 @@ export default async function ProjectDetailPage({
     mobileCol3Slides.length > 0 ? (
       <div className="w-full flex flex-col gap-mobile-module-gap">
         {mobileCol3Slides.map((slide, idx) =>
-          renderMobileSlide(slide, idx, mobileCol3Slides.length, false, 'col3')
+          renderMobileSlide(slide, idx, mobileCol3Slides.length, false)
         )}
       </div>
     ) : undefined;
@@ -1214,7 +1213,7 @@ export default async function ProjectDetailPage({
     >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(projectJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(projectJsonLd) }}
       />
       <h1 className="sr-only">
         {displayTitle}
